@@ -41,11 +41,16 @@
   become: true
   failed_when: false
 
-- name: "Install the Mender client, PINNED (mender-update + mender-auth {{ mender_client_version | default('5.2.0') }})"
+# Mender publishes no client after 5.1.0 for Ubuntu 22.04 (jammy).
+- name: "Mender client: the pinned version for this distribution"
+  ansible.builtin.set_fact:
+    _mender_version: "{{ mender_client_version | default({'jammy': '5.1.0'}.get(ansible_distribution_release, '5.2.0')) }}"
+
+- name: "Install the Mender client, PINNED (mender-update + mender-auth {{ _mender_version }})"
   ansible.builtin.apt:
     name:
-      - "mender-update={{ mender_client_version | default('5.2.0') }}-1+{{ ansible_distribution | lower }}+{{ ansible_distribution_release }}"
-      - "mender-auth={{ mender_client_version | default('5.2.0') }}-1+{{ ansible_distribution | lower }}+{{ ansible_distribution_release }}"
+      - "mender-update={{ _mender_version }}-1+{{ ansible_distribution | lower }}+{{ ansible_distribution_release }}"
+      - "mender-auth={{ _mender_version }}-1+{{ ansible_distribution | lower }}+{{ ansible_distribution_release }}"
     state: present
     update_cache: true
     install_recommends: false
