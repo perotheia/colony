@@ -185,13 +185,15 @@ PYTHONPATH="$THEIA_DIR/artheia:$THEIA_DIR" \
 #   fw/tsync/rds — the HW-gated safe base (netfilter / PTP clock / RouDi shm); a
 #                  bare rig lacks them, so define-but-don't-boot (matches
 #                  deploy/config/master/executor.json).
-python3 - "$THEIA_DIR/dist/manifest/master/executor.json" <<'PY'
-import json,sys; p=sys.argv[1]; t=json.load(open(p))
+# Both copies: the rig runs config/executor.json (seed-config copies it last).
+python3 - "$THEIA_DIR/dist/manifest/master" <<'PY'
+import json,sys
 GATE={"nm","fw","tsync","rds"}
 def f(n):
   if n.get("type")=="worker" and n.get("name") in GATE: n["run_on_start"]=False
   for c in n.get("children",[]): f(c)
-f(t); json.dump(t,open(p,"w"),indent=2)
+for p in (sys.argv[1]+"/executor.json", sys.argv[1]+"/config/executor.json"):
+  t=json.load(open(p)); f(t); json.dump(t,open(p,"w"),indent=2)
 PY
 
 bash "$HERE/helpers/push-runtime-s3.sh" "$RTVER" "$S3" "$RT_DEB" "$SV_DEB" || die "runtime → S3 push failed"
@@ -279,6 +281,12 @@ sleep 8
 docker exec ota-central sh -c 'ls /opt/theia/releases/runtime-'"$RTVER"'/bin/ >/dev/null 2>&1' \
   || die "central not on the S3 release releases/runtime-$RTVER"
 ok "master/zonal base from S3: central=$(bfc central) FCs [$(fcs central)] compute=$(bfc compute) FCs [$(fcs compute)]"
+# The supervisor really holds its file capabilities (setcap.yml): the running process.
+caps_ok() { for b in central compute; do
+  docker exec "ota-$b" sh -c 'grep -q "^CapEff:.*0*801000$" /proc/$(pgrep -x supervisor)/status' \
+    || die "supervisor_capabilities: $b: supervisor runs without cap_sys_nice,cap_net_admin ($1)"; done
+  ok "supervisor_capabilities ($1)"; }
+caps_ok "after provision"
 # the zonal contract: compute runs ucm + shwa (NOT demo apps yet).
 docker exec ota-compute sh -c 'ps -eo args|grep -qE "/current/bin/ucm( |$)"' \
   && ok "compute runs ucm (zonal base)" || die "compute missing ucm (zonal)"
@@ -422,6 +430,12 @@ for b in central compute; do await_release "$b" "$b-1.0"; done
 # it runs the new release's tree (current/config/executor.json, current/bin).
 for b in central compute; do docker exec "ota-$b" systemctl restart theia-supervisor; done
 sleep 12
+for b in central compute; do
+  out="$(docker exec "ota-$b" journalctl -u theia-supervisor --no-pager -o cat | grep 'SIGTERM timed out' || true)"
+  [ -z "$out" ] || die "clean_stop: $b: $out"
+done
+ok "clean_stop: every service stopped by itself"
+caps_ok "after the app OTA"
 docker exec ota-compute sh -c 'ps -eo args|grep -qE "/current/bin/ucm( |$)"' \
   || die "compute not running its release after the OTA ($(bfc compute) FCs: $(fcs compute))"
 ok "composer: central=$(bfc central) FCs [$(fcs central)] compute=$(bfc compute) FCs [$(fcs compute)]"

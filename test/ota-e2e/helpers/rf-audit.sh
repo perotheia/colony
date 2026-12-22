@@ -4,46 +4,29 @@
 # Runs from the HOST (it execs into the board containers). On a BRIDGE network the
 # controller is in its own TIPC namespace, so the live check runs ON A BOARD
 # (central — on the TIPC cluster). Two checks:
-#   A. STATIC consistency (rf-theia topology_check.validate_against_rig): the
-#      artheia netgraph vs the deployed demo rig — "declared but not deployed",
-#      orphans, silent nodes, unresolved compositions. Graceful if the rig.json
-#      producer isn't wired (prints the netgraph node/composition counts instead).
+#   A. STATIC consistency: the services' netgraph resolves and is not empty.
 #   B. LIVE consistency over TIPC: read the cluster nametable on central and assert
 #      the deployed services + the cross-board peer (compute's apps at instance 1)
 #      are actually BOUND on the wire — the deployed graph IS up, not just on paper.
 set -euo pipefail
 THEIA_DIR="${THEIA_DIR:-$(cd "$(dirname "$0")/../../../../theia" && pwd)}"
-DEMO="$THEIA_DIR/demo"
 export PATH="$THEIA_DIR/.venv/bin:$PATH"
 export PYTHONPATH="$THEIA_DIR/artheia:$THEIA_DIR/rf-theia:$THEIA_DIR"
 PY=python3
 
-# ── A. static consistency: gen-netgraph + rf-theia checks ────────────────────
+# ── A. static consistency: the framework's own netgraph resolves ─────────────
 A=0
-if $PY -c "import rf_theia, artheia, textx" 2>/dev/null; then
-  echo "[rf] netgraph for the demo system"
-  ( cd "$DEMO" && PYTHONPATH="$THEIA_DIR/artheia:$DEMO:$THEIA_DIR" \
-      artheia gen-netgraph system/system.art --out "$DEMO/dist/netgraph.json" >/dev/null 2>&1 ) || true
-  if [ -f "$DEMO/dist/netgraph.json" ]; then
-    $PY - "$DEMO/dist/netgraph.json" <<'PY' || A=1
-import sys, json
-ng = json.load(open(sys.argv[1]))
+NG="$(mktemp -d)/netgraph.json"
+echo "[rf] netgraph for the services (system/services/cluster.art)"
+( cd "$THEIA_DIR" && artheia gen-netgraph -R system/services/cluster.art --out "$NG" >/dev/null ) &&
+$PY - "$NG" <<'PY' || A=1
+import json, sys
 from rf_theia.runtime.topology import load_topology
-topo = load_topology(sys.argv[1])
-# Full validate_against_rig needs a rig.json producer (not wired for the demo yet);
-# until then assert the netgraph itself is well-formed + non-empty (a real artheia
-# consistency gate: a broken system.art yields an empty/malformed graph).
+ng = json.load(open(sys.argv[1])); load_topology(sys.argv[1])
 nodes, comps = ng.get("nodes", []), ng.get("compositions", [])
 print(f"[rf] netgraph: {len(nodes)} node(s), {len(comps)} composition(s)")
-assert comps, "netgraph has no compositions — system.art did not resolve"
-print("[rf] static consistency: netgraph well-formed ✓")
+assert nodes and comps, "the netgraph is empty: cluster.art did not resolve"
 PY
-  else
-    echo "[rf] gen-netgraph produced no output — skipping static (non-fatal)"
-  fi
-else
-  echo "[rf] rf-theia/artheia not importable here — skipping static (non-fatal)"
-fi
 
 # ── B. live consistency over TIPC (on central, which is on the cluster) ───────
 echo "[rf] live: cluster nametable on central (deployed graph on the wire)"
