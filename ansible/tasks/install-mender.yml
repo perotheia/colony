@@ -24,7 +24,7 @@
   # Mender moved its packages to repos/device-components; the old repos/debian has no trixie (403), which
   # this task used to swallow: the rig then had NO client and the play stayed green.
   ansible.builtin.apt_repository:
-    repo: "deb [arch={{ deb_arch | default('arm64') }}] https://downloads.mender.io/repos/device-components {{ ansible_distribution | lower }}/{{ ansible_distribution_release }}/stable main"
+    repo: "deb [arch={{ deb_arch | default({'x86_64': 'amd64', 'aarch64': 'arm64', 'armv7l': 'armhf'}[ansible_architecture]) }}] https://downloads.mender.io/repos/device-components {{ ansible_distribution | lower }}/{{ ansible_distribution_release }}/stable main"
     filename: mender
     state: present
     update_cache: true
