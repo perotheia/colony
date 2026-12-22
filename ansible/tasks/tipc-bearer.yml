@@ -58,9 +58,10 @@
       [Install]
       WantedBy=multi-user.target
   become: true
-  when: ansible_service_mgr == "systemd"
   register: _tipc_unit
-  when: tipc_bearer | default('') | length > 0
+  when:
+    - ansible_service_mgr == "systemd"
+    - tipc_bearer | default('') | length > 0
 
 - name: "Enable the tipc-bearer oneshot"
   ansible.builtin.systemd:
