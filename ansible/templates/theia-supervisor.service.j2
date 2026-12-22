@@ -52,6 +52,10 @@ ExecStart=/opt/theia/bin/theia-run
 # host resource the old root supervisor squatted (e.g. a listener socket).
 User=theia
 Group=theia
+# Stop signals only the supervisor; it stops its own children, in order. The default
+# signals every process at once: the supervisor saw the quick ones exit, restarted
+# them in the middle of the stop, and had to kill the new copies after 5 s.
+KillMode=mixed
 # Bounded restart: a crash re-execs, but a crash-loop backs off rather than
 # hammering (matches run-supervisor.sh's own bounded re-exec intent).
 Restart=on-failure
