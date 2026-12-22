@@ -24,13 +24,11 @@
     home: "{{ theia_root | default('/opt/theia') }}"
     shell: /usr/sbin/nologin
 
-- name: "chown -R theia:theia {{ theia_root | default('/opt/theia') }}"
-  # Use GNU `chown -R` (shell), NOT ansible.builtin.file recurse:true. The
-  # release layout has an INTENTIONAL symlink loop (stage-release.yml:
-  # releases/runtime-<ver> -> /opt/theia, current -> releases/runtime-<ver>);
-  # ansible's recurse walks it in Python and dies "maximum recursion depth
-  # exceeded". GNU chown -R does NOT follow symlinks into the tree (no -L) and
-  # detects loops, so it chowns the real files loop-safely.
+- name: "Give theia what is not its own yet under {{ theia_root | default('/opt/theia') }}"
+  # NOT a plain `chown -R`: chown drops a file's capabilities, even when the owner
+  # does not change, and setcap.yml has just set the supervisor's (RT scheduling,
+  # TIPC cluster id). find does not follow the release layout's symlinks.
   ansible.builtin.command:
-    cmd: "chown -R theia:theia {{ theia_root | default('/opt/theia') }}"
+    argv: [find, "{{ theia_root | default('/opt/theia') }}", "(", "!", -user, theia, -o, "!", -group, theia, ")",
+           -exec, chown, -h, "theia:theia", "{}", +]
   changed_when: true
