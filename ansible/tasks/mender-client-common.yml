@@ -1,5 +1,5 @@
 # mender-client-common.yml — the CLASS-AGNOSTIC half of the Mender client install, shared by
-#   install-mender.yml       debian rigs (apt, pinned 5.2.0)
+#   install-mender.yml       debian rigs (apt, pinned per distribution)
 #   install-mender-opkg.yml  opkg rigs (TI Arago: the cross-built client tarball from the S3 runtime plane)
 # Everything here is plain files + controller-side fetches: no package manager, no distro facts. It assumes the
 # client binaries are installed and /etc/mender + /var/lib/mender exist (each class creates them with its modes).
