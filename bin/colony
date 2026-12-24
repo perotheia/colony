@@ -91,6 +91,25 @@ def _split(args: list[str]) -> tuple[str | None, str | None, str | None, list[st
     return rig, host, role, rest
 
 
+def _registry_entry(reg: Path, verb: str) -> dict | None:
+    """The file's fields, which reach the playbook as extra vars: it reads no registry itself.
+    None (and a line on stderr) when the playbook could not work with them."""
+    import yaml              # PyYAML: ansible needs it, so it is where ansible is
+    try:
+        entry = yaml.safe_load(reg.read_text()) or {}
+    except (OSError, yaml.YAMLError) as e:
+        print(f"colony {verb}: cannot read {reg}: {e}", file=sys.stderr)
+        return None
+    if not isinstance(entry, dict):
+        print(f"colony {verb}: {reg} is not a mapping of fields", file=sys.stderr)
+        return None
+    host = entry.get("ansible_host")
+    if not isinstance(host, str) or not _HOST_RE.match(host):
+        print(f"colony {verb}: {reg}: ansible_host is missing or not a host", file=sys.stderr)
+        return None
+    return entry
+
+
 def _verb(playbook: str, verb: str, args: list[str]) -> int:
     rig, host, role, rest = _split(args)
     if not rig:
@@ -119,7 +138,8 @@ def _verb(playbook: str, verb: str, args: list[str]) -> int:
             ev["ansible_port"] = int(a_port)
         return _ansible(playbook, [*_ev(ev), *rest])
 
-    # LEGACY path: resolve from a registry file (back-compat for CLI/dev use).
+    # BY NAME: the rig's file in the registry gives its host and its slice (CLI / dev use,
+    # and a deployment by name through colony-api).
     reg_dir = Path(os.environ.get("COLONY_REGISTRY")
                    or (WORKSPACE / "deploy" / "registry"))
     reg = reg_dir / f"{rig}.yml"
@@ -128,7 +148,10 @@ def _verb(playbook: str, verb: str, args: list[str]) -> int:
               f"`--host IP[:PORT] --role master|zonal` for a registry-free deploy.",
               file=sys.stderr)
         return 1
-    return _ansible(playbook, [*_ev({"target": rig, "registry_dir": str(reg_dir)}), *rest])
+    entry = _registry_entry(reg, verb)
+    if entry is None:
+        return 1
+    return _ansible(playbook, [*_ev({**entry, "target": rig}), *rest])
 
 
 def main(argv: list[str]) -> int:
