@@ -85,11 +85,10 @@ echo "[2] build the Arago-like image + stage the fake plane"
 docker build -q -t "$TAG" "$HERE" >/dev/null
 PLANE="$WORK/plane"; OTA="$WORK/ota"
 "$REPO/tools/publish-mender-client.sh" --stage "$PLANE" "$TGZ" "$SHA" >/dev/null
-mkdir -p "$PLANE/theia-runtime/provisioning" "$OTA/modules" "$OTA/state-scripts"
+mkdir -p "$PLANE/theia-runtime/provisioning" "$OTA/modules"
 openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$WORK/verify.key" 2>/dev/null
 openssl pkey -in "$WORK/verify.key" -pubout -out "$PLANE/theia-runtime/provisioning/artifact-verify-key.pem"
-for m in theia-swp theia-app theia-release; do printf '#!/bin/sh\n# test stub %s\nexit 0\n' "$m" > "$OTA/modules/$m"; done
-printf '#!/bin/sh\nexit 0\n' > "$OTA/state-scripts/ArtifactInstall_Leave_01_ucm-request"
+for m in theia-swp theia-release; do printf '#!/bin/sh\n# test stub %s\nexit 0\n' "$m" > "$OTA/modules/$m"; done
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj /CN=docker.mender.test -days 1 \
   -keyout "$WORK/server.key" -out "$WORK/server.crt" 2>/dev/null
 chmod -R a+rX "$PLANE"
@@ -98,6 +97,9 @@ docker network create "$NET" >/dev/null
 docker run -d --name "$S3C" --network "$NET" --network-alias fake-s3 --memory 256m \
   -v "$PLANE:/srv:ro" -w /srv "$TAG" python3 -m http.server 8080 >/dev/null
 docker run -d --name "$RIG" --network "$NET" --memory 512m "$TAG" >/dev/null
+# a board of before theia-update: these two must go
+docker exec "$RIG" sh -c 'mkdir -p /usr/share/mender/modules/v3 /etc/mender/scripts
+  touch /usr/share/mender/modules/v3/theia-app /etc/mender/scripts/ArtifactInstall_Leave_01_ucm-request'
 S3IP="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$S3C")"
 for _ in $(seq 1 20); do curl -fsS "http://$S3IP:8080/" >/dev/null 2>&1 && break; sleep 0.5; done
 
@@ -133,9 +135,12 @@ check "manifest check ran (all files OK)" grep -q 'MANIFEST_CHECK=ok:' "$WORK/ru
 mode() { rig "stat -c %a '$1'"; }
 for f in /usr/bin/mender-update /usr/bin/mender-auth /usr/share/mender/modules/v3/directory \
          /usr/share/mender/modules/v3/single-file /usr/share/mender/modules/v3/theia-swp \
-         /usr/share/mender/modules/v3/theia-app /usr/share/mender/modules/v3/theia-release \
-         /usr/share/mender/identity/mender-device-identity /etc/mender/scripts/ArtifactInstall_Leave_01_ucm-request; do
+         /usr/share/mender/modules/v3/theia-release \
+         /usr/share/mender/identity/mender-device-identity; do
   check "$f 755" test "$(mode "$f")" = 755
+done
+for f in /usr/share/mender/modules/v3/theia-app /etc/mender/scripts/ArtifactInstall_Leave_01_ucm-request; do
+  check "$f gone" rig "! test -e '$f'"
 done
 for f in /usr/lib/systemd/system/mender-authd.service /usr/lib/systemd/system/mender-updated.service \
          /usr/share/dbus-1/system.d/io.mender.AuthenticationManager.conf \

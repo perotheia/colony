@@ -1,8 +1,11 @@
 # stage-release.yml — lay the two-plane OTA runtime layout WITHOUT relocating any
 # binaries. The RUNTIME release is an ANCHORED SYMLINK back to $THEIA_ROOT:
 #
+# The links are laid by `theia-update first` of the runtime: on a board they have ONE writer, and it refuses
+# while an update is under way.
+#
 #   /opt/theia/{bin,config,lib}                the flat deb layout — NOT moved
-#   /opt/theia/releases/runtime-<ver> -> ..    (anchored: points at /opt/theia)
+#   /opt/theia/releases/runtime-<ver> -> /opt/theia   (anchored)
 #   /opt/theia/current -> releases/runtime-<ver>
 #
 # So current/{bin,config,lib} resolve to the flat runtime dirs (the STOCK launcher
@@ -17,29 +20,24 @@
 #
 # Vars: release_version — the pinned runtime_version (S3) or 'local'. A DISTINCT
 # name so the caller derives it without a self-referential template.
-- name: "Resolve the release version"
-  ansible.builtin.set_fact:
-    _relver: "runtime-{{ release_version | default(runtime_version | default('local', true), true) }}"
+- name: "Does the runtime bring theia-update?"
+  ansible.builtin.stat:
+    path: "{{ theia_root }}/bin/theia-update"
+  register: _updater
 
-- name: "Ensure the releases/ dir"
-  ansible.builtin.file:
-    path: "{{ theia_root }}/releases"
-    state: directory
-    mode: "0755"
+- name: "Fail on a runtime from before theia-update"
+  ansible.builtin.fail:
+    msg: >-
+      {{ theia_root }}/bin/theia-update is missing: the runtime {{ release_version | default('') }} is older than this
+      colony. Publish a runtime that has it (theia release --s3) and pin that version, or use the colony of that runtime.
+  when: not _updater.stat.exists
 
-# releases/runtime-<ver> -> .. (anchored: the symlink lives in releases/, so '..'
-# is $THEIA_ROOT). Absolute target avoids any ambiguity.
-- name: "Anchor releases/{{ _relver }} -> {{ theia_root }} (the runtime IS the flat tree)"
-  ansible.builtin.file:
-    src: "{{ theia_root }}"
-    dest: "{{ theia_root }}/releases/{{ _relver }}"
-    state: link
-    force: true
-
-- name: "Point current -> releases/{{ _relver }}"
-  ansible.builtin.file:
-    src: "releases/{{ _relver }}"
-    dest: "{{ theia_root }}/current"
-    state: link
-    force: true
+- name: "The runtime is the current release"
+  ansible.builtin.command:
+    argv:
+      - "{{ theia_root }}/bin/theia-update"
+      - first
+      - "runtime-{{ release_version | default(runtime_version | default('local', true), true) }}"
+  register: _first
+  changed_when: "'unchanged' not in _first.stdout"
   notify: "reload supervisor"

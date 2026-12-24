@@ -45,7 +45,18 @@
 
 - name: "S3 manifest: point mender_artifacts_dir at the S3 cache OTA assets"
   ansible.builtin.set_fact:
-    # <cache>/ota holds modules/{theia-swp,theia-app,theia-release} + state-scripts/
+    # <cache>/ota holds modules/{theia-swp,theia-release}
     # — colony pushes them to the rig (install-mender.yml) for container + board.
     mender_artifacts_dir: "{{ _s3_manifest_tmp.path }}/ota"
+  when: _s3_manifest | bool
+
+# Said here, before a board is touched: the modules of a runtime from before theia-update do the work themselves,
+# and stage-release.yml needs the program.
+- name: "S3 manifest: this runtime has theia-update"
+  ansible.builtin.assert:
+    that: "'theia-update' in lookup('ansible.builtin.file', mender_artifacts_dir ~ '/modules/theia-swp', errors='ignore') | default('', true)"
+    quiet: true        # one line, which the ground station can show
+    fail_msg: >-
+      The runtime {{ runtime_version | default('') }} is older than this colony: it has no theia-update (it came with
+      0.3.3). Nothing was changed on the board. Choose a newer runtime, or publish one: theia release --s3.
   when: _s3_manifest | bool

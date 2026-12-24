@@ -25,7 +25,7 @@ fields on. The playbooks read no registry themselves: every play stops without `
   │     <role>/machine.json          OS packages of the role
   │     <role>/executor.json         supervisor tree
   │     <role>/config/<fc>.json      per-FC config (the gen-params default — NO override baked in)
-  │     theia-run.sh, ota/           the launcher, the Mender update modules + state-scripts
+  │     theia-run.sh, ota/           the launcher, the Mender update modules
   ├── index.json                   the runtime + services .debs of this version, each with its sha256
   └── *.deb                        theia-runtime, theia-services
 deploy/config/<role>/              machine-shared config overrides, deep-merged at DEPLOY time
@@ -54,8 +54,7 @@ version is passed as `-e runtime_version=<version>-<abi>`. `$THEIA_WORKSPACE`
 roots the config overrides (defaults to CWD); `$COLONY_ANSIBLE` overrides the
 playbook dir (defaults to `ansible/`). In a fleet the Ground Station runs these
 verbs through `api/` (colony-api), with the device's address from Mender. The
-on-device deploy artifacts colony installs (the Mender update modules + the
-Mender→UCM state-scripts) come in the manifest tarball's `ota/` — colony places
+on-device deploy artifacts colony installs (the Mender update modules) come in the manifest tarball's `ota/` — colony places
 them, it does not contain them.
 
 ## Layout
