@@ -52,7 +52,7 @@
 
 # Said here, before a board is touched: the modules of a runtime from before theia-update do the work themselves,
 # and stage-release.yml needs the program.
-- name: "S3 manifest: this runtime has theia-update"
+- name: "S3 manifest: is the runtime new enough for this colony?"
   ansible.builtin.assert:
     that: "'theia-update' in lookup('ansible.builtin.file', mender_artifacts_dir ~ '/modules/theia-swp', errors='ignore') | default('', true)"
     quiet: true        # one line, which the ground station can show
