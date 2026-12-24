@@ -6,11 +6,11 @@ not by user accounts: a device's tag is fixed by the pre-authorised auth key it 
 
 | Tag | Who | May reach |
 | --- | --- | --- |
-| `tag:fleet-gs` | ground station + provisioning server (colony, Mender GW, S3 behind the GW) | rigs: `tcp:22` (Ansible), `tcp:7700` (com gRPC) |
+| `tag:fleet-gs` | ground station + provisioning server (colony, Mender GW, S3 behind the GW) | rigs: `tcp:22` (Ansible), `tcp:7700`, `tcp:7710-7711` (com gRPC, trace, log), ping |
 | `tag:fleet-rig` | every rig (BeagleBone AI-64, SK-TDA4VM, ...) | the GS only, `tcp:443` (Mender + the S3 plane over TLS); **never another rig**, never the GS's ssh / web / plain S3 |
-| tailnet members | operators' machines | their own devices; the GS on `tcp:22,443,8088`; rigs on `tcp:22` only |
+| tailnet members | operators' machines | their own devices; the GS on `tcp:22,443,8088`; rigs on `tcp:22` and on `tcp:7700`, `tcp:7710-7711` (com gRPC, which requires an operator certificate) |
 
-MAVLink (`udp:14550-14560`) is not granted until its trust-boundary design exists (perotheia-hardening C5).
+MAVLink (`udp:14550-14560`) is not granted until its trust-boundary design exists.
 
 The policy is versioned here: [`tailscale-fleet-policy.hujson`](tailscale-fleet-policy.hujson). Both tags are
 owned by `autogroup:admin` (`tagOwners`), so only tailnet admins (and API tokens they create) can mint
@@ -47,7 +47,7 @@ Never in git, the bundle, or a chat. Renew before it expires (the console shows 
 2. **Deliver** it to the rig at `/etc/theia/manifest/<machine>/certs/vpn.authkey` (mode 600): through
    com's `Provision()` (`rig_enroll.py`), or out-of-band (scp) for a rig without com yet.
 3. **Join**: colony's `ansible/tasks/install-tailscale.yml` (included by `colony provision` when the GS passes
-   `vpn_authkey` or `vpn_join=true`; before branch fleet-design NO playbook included it) installs
+   `vpn_authkey` or `vpn_join=true`) installs
    Tailscale and runs `tailscale up --auth-key file:<key file> --hostname <machine> --accept-routes=false --accept-dns=false`.
    It skips `up` when the rig is already Running (idempotent) and when no key is present yet.
 
@@ -66,15 +66,15 @@ A rig must reach `login.tailscale.com` (and, for apt rigs, `pkgs.tailscale.com`)
 without its own uplink give the rigs a gateway (NAT through the bench host) and DNS. Prefer IPv4 when
 the network has no IPv6 route (`curl -4`).
 
-## Verified (2026-11-19, bench: panzer + AI-64 + SK)
+## Note of 2026-11-19: verified on a bench
 
 | Device | Tag | Path |
 | --- | --- | --- |
-| panzer (GS / provisioning) | `tag:fleet-gs` | `tailscale up --authkey` with a GS key |
-| ai64-proto (BeagleBone AI-64, Debian 13.5) | `tag:fleet-rig` | colony task, apt path; re-run = no change |
-| sk-tda4vm (SK-TDA4VM, TI Arago 11.02) | `tag:fleet-rig` | colony task, static path |
+| the GS / provisioning host | `tag:fleet-gs` | `tailscale up --authkey` with a GS key |
+| a BeagleBone AI-64 (Debian 13.5) | `tag:fleet-rig` | colony task, apt path; re-run = no change |
+| an SK-TDA4VM (TI Arago 11.02) | `tag:fleet-rig` | colony task, static path |
 
-Policy behaviour: GS -> rig :22 open; rig -> rig :22 blocked; rig -> GS :22 blocked; rig -> GS :443 reachable.
+Policy behaviour that day: GS -> rig :22 open; rig -> rig :22 blocked; rig -> GS :22 blocked; rig -> GS :443 reachable.
 
 ## Known issues / follow-ups
 

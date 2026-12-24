@@ -25,10 +25,10 @@ are colony's; they drive the `theia` build and the `ground-station` Mender/OTA s
 
 ```
 1  fresh theia (+ submodules)
-2  build runtime+services from manifest.services.services_rig  → debs        (bazel)
+2  build runtime+services from manifest.services.rig           → debs        (bazel)
 3  release those debs → S3 (SeaweedFS)  theia-runtime/<ver>/
-4  colony provision+orchestrate split_rig FROM S3              central = the singletons (com/per/sm/phm/vucm/…)
-   (NO rebuild — just serialized manifests, arch/os per board)  compute = ucm + shwa
+4  colony provision+orchestrate master + zonal FROM S3         central (master) = the singletons (com/per/sm/phm/vucm/…)
+   (NO rebuild — just serialized manifests, arch/os per board)  compute (zonal)  = ucm + shwa
 4b com mutual-TLS regressions (fleet cert from the throwaway CA via pki-enroll)
 5  compose the app-plane release trees (theia demo/ was retired 2026-07-10)
 6+7 pack them as SIGNED .mender → S3
@@ -45,10 +45,10 @@ are colony's; they drive the `theia` build and the `ground-station` Mender/OTA s
 A board's runtime/services binaries are a function of **(arch, os, version)** — nothing
 rig-specific. So:
 
-- **Build once** (step 2) from `manifest.services.services_rig` (the full 16-FC set,
+- **Build once** (step 2) from `manifest.services.rig` (the full 16-FC set,
   arch-agnostic source) → versioned `.deb`s → **S3** (`theia-runtime/<ver>/`). One
   build per arch×os. **Never rebuilt because a rig's placement differs.**
-- **Provision** (step 4) consumes `serialize-manifest manifest.services.split_rig`
+- **Provision** (step 4) consumes `serialize-manifest manifest.services.rig`
   — pure manifest *data* (`machines.json` + per-machine slices), parametrized by
   `--arch`/`--os` per board. colony installs the **same S3 `.deb`s**, sliced per
   machine. This is identical whether the boards are rpi4+jetson or two
@@ -59,9 +59,9 @@ This keeps the three concerns cleanly separated, each at its proper cadence:
 
 | Concern | Cadence | Source |
 | --- | --- | --- |
-| **Build** runtime+services | once / (arch, os, version) | `services_rig` → S3 |
-| **Provision/orchestrate** | per deploy, no rebuild | serialized `split_rig` (--arch/--os) → S3 debs |
-| **Day-2 user apps** | per app release/update | `demo/` (user ws) → S3 → Mender OTA |
+| **Build** runtime+services | once / (arch, os, version) | `manifest.services.rig` → S3 |
+| **Provision/orchestrate** | per deploy, no rebuild | the serialized rig (--arch/--os) → S3 debs |
+| **Day-2 user apps** | per app release/update | the app-plane release trees (step 5) → S3 → Mender OTA |
 
 > An earlier shortcut built everything from the demo's split rig in one `theia dist`.
 > It worked but **rebuilt runtime+services per rig type** — wrong: the manifest
@@ -70,14 +70,17 @@ This keeps the three concerns cleanly separated, each at its proper cadence:
 ### 2. Per-machine `--arch` / `--os` — one rig, mixed fleet
 
 `serialize-manifest --arch aarch64,aarch64 --os bookworm,focal` sets arch+os **per
-machine** (sorted name order), so ONE `split_rig` serializes for a real
+machine** (sorted name order), so ONE rig serializes for a real
 rpi4(bookworm)+jetson(focal) split — no duplicate per-arch rig file. The `os` lands
 in `machine.json`, so colony derives the versioned runtime key `theia-runtime/<ver>-
 <os>-<arch>` per board. (artheia commit: per-machine `--arch`/`--os`.)
 
 ### 3. Day-2 apps stay a separate, user-owned layer
 
-Steps 5–8 run from `demo/` — the consuming workspace a real user owns. The user
+Steps 5–8 used to run from `demo/` — the consuming workspace a real user owns.
+Since theia retired it, step 5 composes the app-plane release trees from the run's
+own runtime+services build plus each machine's manifest (`run-full-story.sh`,
+STEP 5). The user
 defines their own services+apps split and their own **executor / supervision tree**.
 The Mender OTA delivers the app *binaries* (flips `current → <app>-ver`); the
 *supervision tree* is pushed by the orchestrate config step (the supervisor reads a
@@ -95,7 +98,7 @@ fidelity and where it can run:
 | cross-board | automatic (same ns) | **real `tipc bearer enable media eth eth0`** over the bridge L2 — the rpi4↔jetson model |
 | GUI gRPC | binds host :7700 (collides) | **mapped ports** 7700/7710/7711 |
 | etcd | collides with host etcd | own netns, no collision |
-| on a shared runner | collides with its services | **isolated — runs clean on dalek** |
+| on a shared runner | collides with its services | **isolated — runs clean** |
 | exercises the eth bearer | no | **yes** |
 
 So the container test validates the genuine cross-namespace TIPC link (broadcast-link
@@ -147,7 +150,7 @@ own netns → its own TIPC namespace (the rpi4/jetson model):
 
 - the cross-board link is a real **eth bearer** (`tipc bearer enable media eth device
   eth0`) over the bridge L2, enabled on **both ends** by colony's `tipc-bearer.yml`
-  (registries set `tipc_bearer: eth0`);
+  (the driver passes `-e tipc_bearer=eth0`);
 - **`machine_instance` separates the boards**: the supervisor injects `:instance`
   into every node's `--tipc` arg (central `per_manager=0x80010016:0`; compute
   `counter=0xd0010001:1`) — same type, different instance, no collision;
@@ -157,7 +160,7 @@ own netns → its own TIPC namespace (the rpi4/jetson model):
 
 ---
 
-## CI setup (GitHub-hosted `ubuntu-latest`)
+## CI setup (GitHub-hosted `ubuntu-24.04`)
 
 Both `colony` and `theia` are **public** → **unlimited Actions minutes**, so the cold
 bazel build's wall-clock is free. The real constraints are the runner **disk (14GB)**
@@ -168,14 +171,14 @@ The workflow steps, in order:
 1. **Free disk** — drop ~25-30GB of pre-loaded toolchains (android/dotnet/ghc/boost).
 2. **TIPC preflight** — `sudo modprobe tipc`; **fail LOUD** (`::error`) if the runner
    image ever drops `linux-modules-extra`. The error points to a self-hosted runner
-   (dalek) as the fallback.
+   as the fallback.
 3. **Checkouts** — colony + theia (submodules) + ground-station, side by side.
 4. **Python venv** — `pip install -e artheia/` + `-e .` + **`nanopb`** (the FC proto
    codegen the bazel build shells out to; not a declared dep).
 5. **C++ deps** — `build-essential cmake … libnftables-dev` (idsm) + the 24.04 nanopb
    header symlink. `awscli` is NOT apt-installed (removed from 24.04; the runner ships
    aws v2).
-6. **Bazelisk** — `ubuntu-latest` has no bazel.
+6. **Bazelisk** — the runner image has no bazel.
 7. **mender-artifact** — the host-side `.mender` packer (step 7).
 8. **bazel cache** — `~/.cache/bazel` keyed on the BUILD files.
 9. **Run** `test/ota-e2e/run-full-story.sh` (sources `theia/env.sh` so
@@ -217,12 +220,12 @@ inside `ota-central` / `ota-compute`.
 
 ## Where it runs — and the fallback
 
-- **GitHub-hosted `ubuntu-latest` is the nightly runner.** Proven green, free
+- **GitHub-hosted `ubuntu-24.04` (pinned) is the nightly runner.** Free
   (public repos), self-contained. Schedule + manual dispatch.
-- **dalek is the documented fallback.** The only fragile dependency is the `tipc`
+- **A self-hosted runner is the documented fallback.** The only fragile dependency is the `tipc`
   kernel module on the runner image. If a future image drops it, the preflight fails
-  loud and points to a self-hosted runner — register dalek (it controls its kernel,
-  has the bazel cache warm, and the bridge model means no host collisions).
+  loud and points to a self-hosted runner (it controls its kernel, and the bridge
+  model means no host collisions).
 
 ---
 
@@ -230,6 +233,6 @@ inside `ota-central` / `ota-compute`.
 
 - Compose + board/controller images + driver: `colony/test/ota-e2e/`
 - The deploy-adapter contract this exercises: `colony` README + ansible playbooks.
-- theia: `manifest.services.{services_rig,split_rig}`, `theia release`/`dist`,
+- theia: `manifest.services.rig`, `theia release`/`dist`,
   per-machine `serialize-manifest --arch/--os`, the `theia-release` Mender module.
 - ground-station: `mender/server/up.sh`, `enroll-rig.sh`, `fleet.py`.
