@@ -1,6 +1,5 @@
 # install-mender.yml — install the Mender client (the ONE persistent agent on the
-# rig; OTA only) + the theia-release custom update module + the Mender→UCM state
-# script. == the new agentless analogue of "provisioning installs the convergence
+# rig; OTA only) + the theia-release custom update module. == the new agentless analogue of "provisioning installs the convergence
 # agent" — except Mender does OTA, NOT general config (that's controller-pushed).
 #
 # Theia does NOT use Mender's rootfs A/B; the theia-release module lands releases
@@ -69,7 +68,7 @@
     - /var/lib/mender
     - /etc/mender
 
-# Identity seed, the theia update modules, the state script and the SWP verify key: the SAME tasks as the opkg
+# Identity seed, the theia update modules and the SWP verify key: the SAME tasks as the opkg
 # rigs (install-mender-opkg.yml), so the two classes cannot drift.
-- name: "Mender client: the class-agnostic half (identity seed, OTA modules, state script, verify key)"
+- name: "Mender client: the class-agnostic half (identity seed, OTA modules, verify key)"
   ansible.builtin.include_tasks: mender-client-common.yml

@@ -1,10 +1,6 @@
-# install-ota-modules.yml — install the theia Mender update modules from the S3
-# OTA assets. Included by BOTH provision (one-time) AND orchestrate (per-deploy),
-# so an UPDATED module (re-published in the runtime plane's manifest.tar.gz)
-# reaches an already-provisioned board on the next deploy — not only on a fresh
-# provision. Idempotent (copy is a no-op when unchanged); cheap (three small
-# scripts). mender_artifacts_dir is set by fetch-manifest-s3.yml (run first in
-# both flows).
+# install-ota-modules.yml — Mender's update modules, from the S3 OTA assets: a few lines of sh each, which call
+# theia-update of theia-runtime. Included by provision AND by orchestrate, so that a board that is already
+# there gets them too. mender_artifacts_dir is set by fetch-manifest-s3.yml, which runs first in both.
 - name: "OTA modules: assert they were fetched from the S3 manifest"
   ansible.builtin.stat:
     path: "{{ mender_artifacts_dir | default('') }}/modules/theia-swp"
@@ -27,12 +23,20 @@
     state: directory
     mode: "0755"
 
-- name: "OTA modules: install theia-{release,app,swp} from the S3 OTA assets"
+- name: "OTA modules: install theia-swp and theia-release from the S3 OTA assets"
   ansible.builtin.copy:
     src: "{{ mender_artifacts_dir }}/modules/{{ item }}"
     dest: "/usr/share/mender/modules/v3/{{ item }}"
     mode: "0755"
   loop:
     - theia-release
-    - theia-app
     - theia-swp
+
+# What boards of before theia-update still have.
+- name: "OTA modules: remove theia-app and the hand-over to UCM"
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /usr/share/mender/modules/v3/theia-app
+    - /etc/mender/scripts/ArtifactInstall_Leave_01_ucm-request

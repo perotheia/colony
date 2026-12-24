@@ -48,7 +48,7 @@ environment only and are never printed. A new build = publish under a new `<vers
 3. `tar -xzf … -C / --no-overwrite-dir`, then `sha256sum -c usr/share/mender-client-arago/MANIFEST.sha256` from `/`.
 4. `/etc/mender` 0755, `/var/lib/mender` 0700, `/usr/share/mender/inventory` 0755; `mender-update --version`.
 5. The SAME tasks as debian (`mender-client-common.yml`): device_type + artifact_info, the theia update modules
-   (theia-swp/theia-app/theia-release, POSIX sh) in `/usr/share/mender/modules/v3`, the Mender→UCM state script,
+   (theia-swp/theia-release, POSIX sh) in `/usr/share/mender/modules/v3`,
    the SWP artifact-verify key (controller-fetched, pushed; no key = the provision fails).
 6. A fail-closed `mender.conf` (ArtifactVerifyKey) when none exists; `mender-enroll.yml` then writes the server conf.
 7. `systemctl daemon-reload`, `systemctl reload dbus` (dbus-broker re-reads the policy),

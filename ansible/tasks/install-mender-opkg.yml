@@ -11,7 +11,7 @@
 # and the RIG downloads over the gateway's TLS (curl --cacert s3_rig_ca) and checks that hash before unpacking.
 #
 # After the payload: the SAME class-agnostic tasks as debian (mender-client-common.yml: identity seed, theia
-# update modules, state script, verify key), a fail-closed mender.conf if none exists yet (mender-enroll.yml
+# update modules, verify key), a fail-closed mender.conf if none exists yet (mender-enroll.yml
 # overwrites it with the full server conf), then daemon-reload, `reload dbus` (dbus-broker re-reads the policy),
 # enable --now mender-authd + mender-updated.
 #
@@ -138,7 +138,7 @@
   changed_when: false
   when: not _mco_test
 
-- name: "Mender opkg: the class-agnostic half (identity seed, OTA modules, state script, verify key)"
+- name: "Mender opkg: the class-agnostic half (identity seed, OTA modules, verify key)"
   ansible.builtin.include_tasks: mender-client-common.yml
 
 # The package ships no mender.conf. Without one the client would run on defaults and accept UNSIGNED artifacts in

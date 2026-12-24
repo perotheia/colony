@@ -8,7 +8,7 @@
 #   <ver>/manifest.tar.gz  the serialized manifest tree ($THEIA_DIR/dist/manifest,
 #                          machines.json + <machine>/*.json + config/) at root, PLUS
 #                          theia-run.sh at root + ota/ (Mender modules {theia-swp,
-#                          theia-app,theia-release} + state-scripts) from
+#                          theia-release}) from
 #                          $THEIA_DIR/platform/runtime/ota. provision fetches this
 #                          single GET and unpacks it (no theia checkout on the board).
 # The manifest MUST already be serialized (dist/manifest) — the caller serializes
@@ -54,7 +54,7 @@ fi
 STAGE="$WORK/manifest"; mkdir -p "$STAGE"
 # manifest tree at root (exclude debs + BUILD like theia release does)
 ( cd "$MAN_DIR" && tar --exclude="*.deb" --exclude="BUILD.bazel" -cf - . ) | tar -xf - -C "$STAGE"
-# theia-run.sh at root + ota/ (modules + state-scripts) so the board is self-serving
+# theia-run.sh at root + ota/ (modules) so the board is self-serving
 if [ -f "$OTA_DIR/theia-run.sh" ]; then cp "$OTA_DIR/theia-run.sh" "$STAGE/theia-run.sh"; fi
 if [ -d "$OTA_DIR" ]; then mkdir -p "$STAGE/ota"; cp -a "$OTA_DIR/." "$STAGE/ota/"; rm -f "$STAGE/ota/theia-run.sh"; fi
 tar -C "$STAGE" -czf "$WORK/manifest.tar.gz" .

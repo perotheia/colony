@@ -42,10 +42,11 @@
   # install-bundle.yml) — a new binary on disk does nothing until the supervisor
   # re-execs it. `started` alone is a no-op on an already-running supervisor, so
   # a binary-only redeploy would silently keep running the OLD binary. The tdb-
-  # reload handler only re-reads the manifest, not the binaries.
+  # reload handler only re-reads the manifest, not the binaries. And when `current` moved (_first, stage-release.yml):
+  # what runs is what `current` names.
   ansible.builtin.systemd:
     name: theia-supervisor.service
-    state: "{{ 'restarted' if (_unit.changed or (_runtime_changed | default(false) | bool)) else 'started' }}"
+    state: "{{ 'restarted' if (_unit.changed or (_runtime_changed | default(false) | bool) or (_first is defined and _first is changed)) else 'started' }}"
   when: ansible_service_mgr == "systemd"
 
 # NO systemd (e.g. a Docker container running sshd as PID 1): the unit cannot be used; theia-run is launched in
@@ -87,5 +88,5 @@
   when:
     - ansible_service_mgr != "systemd"
     - (_launcher is changed) or (_sup_env is changed) or (_runtime_changed | default(false) | bool)
-      or (_sup_running.rc | default(1)) != 0
+      or (_first is defined and _first is changed) or (_sup_running.rc | default(1)) != 0
   changed_when: true

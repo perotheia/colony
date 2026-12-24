@@ -4,8 +4,7 @@
 # Everything here is plain files + controller-side fetches: no package manager, no distro facts. It assumes the
 # client binaries are installed and /etc/mender + /var/lib/mender exist (each class creates them with its modes).
 #   device identity seed (device_type, artifact_info)
-#   the theia update modules (theia-swp/theia-app/theia-release: POSIX sh, /usr/share/mender/modules/v3)
-#   the Mender→UCM state script
+#   the theia update modules (theia-swp/theia-release: POSIX sh, /usr/share/mender/modules/v3)
 #   the SWP artifact-verify key (controller-fetched, pushed over ssh; fail closed)
 
 - name: "Seed the Mender device identity (device_type + artifact_info)"
@@ -25,33 +24,18 @@
   loop_control:
     label: "{{ item.path }}"
 
-# The theia update modules (theia-swp/theia-app/theia-release) + the Mender→UCM
-# state scripts are on-device OTA assets colony installs at PROVISION time (the
+# The theia update modules (theia-swp/theia-release) are on-device OTA assets colony installs at PROVISION time (the
 # 2-step model: provision = one-time board setup incl. the update modules;
 # orchestrate = per-deploy runtime install). They travel WITH the S3 runtime
 # manifest (theia release --s3 packs platform/runtime/ota/ into manifest.tar.gz →
 # fetch-manifest-s3.yml unpacks it and sets mender_artifacts_dir=<cache>/ota).
 # S3-EXCLUSIVE: this is REQUIRED, not optional — without the modules the Mender
 # client can't run a theia-swp/theia-release artifact (deploys hang pending).
-# The OTA update modules (theia-release/theia-app/theia-swp) install via the
+# The OTA update modules (theia-release/theia-swp) install via the
 # SHARED task, so provision + orchestrate stay in lockstep (orchestrate re-installs
 # them too, so an updated module reaches a deployed board — see install-ota-modules.yml).
 - name: "Install the theia Mender update modules (shared task)"
   ansible.builtin.include_tasks: install-ota-modules.yml
-
-- name: "Ensure the Mender scripts dir"
-  ansible.builtin.file:
-    path: /etc/mender/scripts
-    state: directory
-    mode: "0755"
-
-- name: "Install the Mender→UCM state script + the UCM adopter from the S3 OTA assets"
-  ansible.builtin.copy:
-    src: "{{ mender_artifacts_dir }}/state-scripts/{{ item }}"
-    dest: "/etc/mender/scripts/{{ item }}"
-    mode: "0755"
-  loop:
-    - ArtifactInstall_Leave_01_ucm-request   # the Mender hook (it calls theia-migrate adopt; ucm-adopt.py is gone)
 
 # Tailscale/VPN enrolment is its OWN flow (tools/rig-enroll over com gRPC) — not
 # here. This task only lands the OTA agent + the theia-release customization.

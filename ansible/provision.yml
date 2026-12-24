@@ -97,8 +97,7 @@
     theia_root: /opt/theia
     # the per-host machine.json on the CONTROLLER (read with the from_json filter)
     machine_json_path: "{{ manifest_dir }}/{{ machine }}/machine.json"
-    # The on-device Mender artifacts (theia-swp/theia-app/theia-release modules +
-    # Mender→UCM state scripts) ride in the S3 runtime manifest (platform/runtime/
+    # The on-device Mender artifacts (theia-swp/theia-release modules) ride in the S3 runtime manifest (platform/runtime/
     # ota/) — the fetch task set mender_artifacts_dir to <cache>/ota and threaded
     # it through add_host. Don't re-derive it here (that shadowed the S3 value).
     # A fallback via _mender_artifacts_default only when the hostvar is empty (a
@@ -142,7 +141,7 @@
           {"name":"root","children":[]}
 
     # Both rig classes get the Mender client: debian from the pinned apt package, opkg (TI Arago) from our
-    # cross-built tarball in the S3 runtime plane. The identity seed, OTA modules, state script and verify key are
+    # cross-built tarball in the S3 runtime plane. The identity seed, OTA modules and verify key are
     # one shared task (mender-client-common.yml), and the enrollment below is class-agnostic.
     - name: "Include Mender client install (debian: pinned apt package)"
       ansible.builtin.include_tasks: tasks/install-mender.yml
