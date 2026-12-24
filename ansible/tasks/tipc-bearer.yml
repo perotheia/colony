@@ -23,6 +23,25 @@
   failed_when: false   # a container shares the host TIPC ns / can't modprobe — fine
   when: tipc_bearer | default('') | length > 0
 
+# The netid keeps two vehicles on one wire apart. The kernel takes it only while no bearer is up.
+- name: "Set the vehicle's TIPC netid {{ tipc_netid }} (before the link)"
+  ansible.builtin.shell:
+    cmd: >-
+      [ "$(tipc node get netid | tr -dc 0-9)" = "{{ tipc_netid }}" ] && echo same && exit 0;
+      tipc bearer disable media eth device {{ tipc_bearer }} 2>/dev/null; tipc node set netid {{ tipc_netid }}
+  become: true
+  register: _tipc_netid_set
+  changed_when: "'same' not in _tipc_netid_set.stdout"
+  failed_when: false               # a node that once had a link keeps its netid until its next start: said below
+  when:
+    - tipc_bearer | default('') | length > 0
+    - tipc_netid | default('') | string | length > 0
+
+- name: "The netid needs a restart of the board"
+  ansible.builtin.debug:
+    msg: "TIPC netid {{ tipc_netid }} counts from the NEXT START of this board (it runs with another one, and is alone until then)"
+  when: _tipc_netid_set.rc | default(0) != 0
+
 - name: "Enable the TIPC eth bearer on {{ tipc_bearer }} (cross-board link)"
   ansible.builtin.command:
     cmd: "tipc bearer enable media eth device {{ tipc_bearer }}"
@@ -49,12 +68,17 @@
       Description=Theia TIPC eth bearer (L4-B cross-board link)
       After=network-online.target
       Wants=network-online.target
+      Before=theia-supervisor.service mender-updated.service
       [Service]
       Type=oneshot
       RemainAfterExit=yes
       ExecStartPre=-/sbin/modprobe tipc
-      ExecStart=/usr/bin/tipc bearer enable media eth device {{ tipc_bearer }}
-      ExecStartPost=/bin/true
+      # by its name: iproute2 has it in /usr/sbin, /sbin or /usr/bin
+      Environment=PATH=/usr/sbin:/usr/bin:/sbin:/bin
+      {% if tipc_netid | default('') | string | length > 0 %}
+      ExecStart=/bin/sh -c 'tipc node set netid {{ tipc_netid }}'
+      {% endif %}
+      ExecStart=/bin/sh -c 'for i in 1 2 3 4 5 6 7 8 9 10; do tipc bearer enable media eth device {{ tipc_bearer }} && exit 0; sleep 1; done; exit 1'
       [Install]
       WantedBy=multi-user.target
   become: true
@@ -63,7 +87,7 @@
     - ansible_service_mgr == "systemd"
     - tipc_bearer | default('') | length > 0
 
-- name: "Enable the tipc-bearer oneshot"
+- name: "The tipc-bearer unit at every boot"
   ansible.builtin.systemd:
     name: theia-tipc-bearer
     enabled: true
