@@ -75,6 +75,8 @@
       echo "device_type=theia-rig"
       echo "hostname=$(hostname)"
       echo "kernel=$(uname -r)"
+      # not inventory: what the vehicle's shared store missed of the last update (it was away) is written now
+      [ ! -x /opt/theia/bin/theia-update ] || /opt/theia/bin/theia-update report >/dev/null 2>&1 || true
 
 - name: "Mender: restart the client on a config change (systemd rigs)"
   ansible.builtin.systemd:
