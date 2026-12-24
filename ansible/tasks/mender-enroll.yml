@@ -35,7 +35,9 @@
         "TenantToken": "",
         "InventoryPollIntervalSeconds": {{ mender_poll_s | default(30) }},
         "UpdatePollIntervalSeconds": {{ mender_poll_s | default(30) }},
-        "RetryPollIntervalSeconds": {{ mender_poll_s | default(30) }}
+        "RetryPollIntervalSeconds": {{ mender_poll_s | default(30) }},
+        "StateScriptRetryIntervalSeconds": 5,
+        "StateScriptRetryTimeoutSeconds": 1800
       }
   register: _mconf
 
