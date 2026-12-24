@@ -14,8 +14,10 @@ core never changes.
 ## The contract (theia emits → colony consumes)
 
 colony reads the **S3 runtime plane** that `theia release <target> --s3 <url>`
-pushes (bucket `theia-runtime`), and is told on the command line which host to
-drive. There is no registry file: every play stops without `ansible_host`.
+pushes (bucket `theia-runtime`), and is told which host to drive: on the command line
+(`--host IP[:PORT] --role master|zonal`), or by a rig's name, for which `bin/colony` reads
+`deploy/registry/<rig>.yml` under `$THEIA_WORKSPACE` (or `$COLONY_REGISTRY`) and passes its
+fields on. The playbooks read no registry themselves: every play stops without `ansible_host`.
 
 ```
 <s3 endpoint>/theia-runtime/<runtime_version>/     one runtime version (<version>-<abi>)
