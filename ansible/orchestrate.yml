@@ -20,7 +20,7 @@
 #   3. copy the REAL executor.json + the per-FC config/<fc>.json profiles
 #   3b. apply the per-TARGET config override (deploy/config/<target>/), merged
 #       on the controller, pushed over the just-copied profiles
-#   4. notify the supervisor to reload (tdb reload) — handler, fires on change
+#   4. another configuration than before restarts the supervisor
 #
 # Run:  theia orchestrate --target rpi4         (resolves registry/rpi4.yml)
 #   or:  ansible-playbook orchestrate.yml -e target=rpi4
@@ -102,14 +102,6 @@
     # <target>/) ON TOP — see tasks/config-override.yml.
     machine_override_dir: "{{ config_override_dir }}/{{ machine }}"
     target_override_dir: "{{ config_override_dir }}/{{ deploy_target }}"
-  handlers:
-    # Reload the supervisor (no blanket restart). Fires only when config changed
-    # AND tdb is present (the no-downtime path); a missing tdb is tolerated.
-    - name: Reload supervisor
-      ansible.builtin.command: "{{ theia_root }}/bin/tdb reload"
-      args:
-        removes: "{{ theia_root }}/bin/tdb"   # only run if tdb exists
-      listen: "reload supervisor"
   tasks:
     - name: "Base dirs"
       ansible.builtin.file:
@@ -165,11 +157,29 @@
     - name: "Include setcap (the capability contract)"
       ansible.builtin.include_tasks: tasks/setcap.yml
 
+    # The supervisor reads its tree, and every service its settings, at the start only. Compared as a whole, before and
+    # after: a file that seed-config lays and the override pass merges again is no change.
+    - name: "The configuration before"
+      ansible.builtin.shell: >-
+        find -L {{ theia_root }}/config {{ theia_root }}/current/config -type f \( -name '*.json' -o -name '*.nft' \)
+        -exec sha256sum {} + 2>/dev/null | sort
+      register: _config_before
+      changed_when: false
+      failed_when: false
+
     - name: "Include real config (executor.json + per-FC profiles)"
       ansible.builtin.include_tasks: tasks/seed-config.yml
 
     - name: "Include per-target config override pass"
       ansible.builtin.include_tasks: tasks/config-override.yml
+
+    - name: "The configuration after: another one restarts the supervisor"
+      ansible.builtin.shell: >-
+        find -L {{ theia_root }}/config {{ theia_root }}/current/config -type f \( -name '*.json' -o -name '*.nft' \)
+        -exec sha256sum {} + 2>/dev/null | sort
+      register: _config_after
+      changed_when: _config_after.stdout != _config_before.stdout
+      failed_when: false
 
     # Non-root supervisor: seed-config + config-override wrote /opt/theia/config
     # as ROOT, after the deb postinst chowned the tree. Re-assert theia ownership
@@ -180,9 +190,7 @@
 
     # Boot-time autostart unit. ON by default so a fresh orchestrate (or one
     # after `theia cleanup`, which removes the unit) leaves a RUNNING, enabled
-    # supervisor — not just staged files. The handler-based `tdb reload` only
-    # fires when something's already up, so without this a cleaned box would
-    # stay dead. Opt out with -e autostart=false (e.g. the docker-compose path
+    # supervisor — not just staged files. Opt out with -e autostart=false (e.g. the docker-compose path
     # where run-supervisor.sh is the container entrypoint, not a systemd unit).
     - name: "Include supervisor autostart unit (systemd)"
       ansible.builtin.include_tasks: tasks/install-supervisor-unit.yml
