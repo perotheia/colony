@@ -4,7 +4,7 @@
 #   1. fresh theia (assumed checked out)
 #   2. build runtime+services from manifest.services.rig (RIG=all 16 FCs) → dist
 #   3. theia release runtime+services → S3 (SeaweedFS, the GS's gs-s3 image)
-#   4. colony provision (master=singletons, zonal=ucm+shwa) FROM S3, WITH the fleet
+#   4. colony provision (master=singletons, zonal=shwa) FROM S3, WITH the fleet
 #      PKI (gs_pki_url → a throwaway signer) → com serves MUTUAL TLS (regression 4b)
 #   5-7. the app-plane releases (per-machine trees) → signed .mender + S3
 #   8. app OTA over Mender (+ com still mutual TLS after the flip)
@@ -168,7 +168,7 @@ done
 S3="http://$S3_IP:9000"             # host-side push target (boards use ota-s3:9000)
 # Serialize the runtime manifest FIRST — push-runtime-s3.sh bundles
 # dist/manifest into manifest.tar.gz (the object provision fetches).
-# serialize the SERVICES split (compute=ucm+shwa) → the bundle the colony registry
+# serialize the SERVICES split (compute=shwa) → the bundle the colony registry
 # slices reference (executor.json per machine). This is the platform base.
 cd "$THEIA_DIR"
 PYTHONPATH="$THEIA_DIR/artheia:$THEIA_DIR" \
@@ -219,7 +219,7 @@ export THEIA_SWP_SIGN_KEY="$SIGNDIR/theia-swp-signing.key"
 ok "SWP signing key generated (ephemeral); PUBLIC verify key → s3://theia-runtime/provisioning/"
 
 ###############################################################################
-log "STEP 4 — provision master+zonal FROM S3 (master=singletons, zonal=ucm+shwa)"
+log "STEP 4 — provision master+zonal FROM S3 (master=singletons, zonal=shwa)"
 ###############################################################################
 # (the manifest was serialized in STEP 3, before the runtime push, so
 # push-runtime-s3.sh could bundle it into manifest.tar.gz.)
@@ -287,9 +287,9 @@ caps_ok() { for b in central compute; do
     || die "supervisor_capabilities: $b: supervisor runs without cap_sys_nice,cap_net_admin ($1)"; done
   ok "supervisor_capabilities ($1)"; }
 caps_ok "after provision"
-# the zonal contract: compute runs ucm + shwa (NOT demo apps yet).
-docker exec ota-compute sh -c 'ps -eo args|grep -qE "/current/bin/ucm( |$)"' \
-  && ok "compute runs ucm (zonal base)" || die "compute missing ucm (zonal)"
+# the zonal contract: compute runs shwa (NOT demo apps yet).
+docker exec ota-compute sh -c 'ps -eo args|grep -qE "/current/bin/shwa( |$)"' \
+  && ok "compute runs shwa (zonal base)" || die "compute missing shwa (zonal)"
 
 ###############################################################################
 log "STEP 4b — REGRESSION: com serves MUTUAL TLS with the fleet certificate"
@@ -436,7 +436,7 @@ for b in central compute; do
 done
 ok "clean_stop: every service stopped by itself"
 caps_ok "after the app OTA"
-docker exec ota-compute sh -c 'ps -eo args|grep -qE "/current/bin/ucm( |$)"' \
+docker exec ota-compute sh -c 'ps -eo args|grep -qE "/current/bin/shwa( |$)"' \
   || die "compute not running its release after the OTA ($(bfc compute) FCs: $(fcs compute))"
 ok "composer: central=$(bfc central) FCs [$(fcs central)] compute=$(bfc compute) FCs [$(fcs compute)]"
 com_mtls_checks "after the app OTA + supervisor restart"

@@ -22,7 +22,7 @@ describe the older `run-e2e.sh` / `build-artifacts.sh` drivers, which CI does no
 | `mender-server` | the OSS Mender server stack (brought up by `ground-station/mender/server/up.sh`, joined to the test network as `docker.mender.io`) |
 | `ota-controller` | the controller — runs colony ansible, `enroll-rig.sh`, `fleet.py` |
 | `ota-central` | a Theia rig (systemd) — role `master`: the singleton services (com/per/sm/phm/…); **nm runs `run_on_start:false`** so it can't reconfigure the shared host net iface |
-| `ota-compute` | a Theia rig (systemd) — role `zonal`: `ucm` + `shwa` |
+| `ota-compute` | a Theia rig (systemd) — role `zonal`: `shwa` |
 | `ota-s3` | the artifact S3 (SeaweedFS) |
 
 **LEGACY (`build-artifacts.sh`):** built from the **demo workspace** (`demo/manifest/split/rig.py`), so the OTA payload
