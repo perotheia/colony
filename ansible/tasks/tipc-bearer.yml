@@ -4,8 +4,7 @@
 # services at cluster scope — but a remote board only SEES them once a TIPC bearer
 # LINK exists between the two nodes. On a shared L2 segment, enabling the eth
 # bearer on each board auto-discovers the peer and brings the link up. Without
-# this, cluster-scoped lookups (compute's UCM → central's per; V-UCM reading a
-# remote marker) fail even though the scope is right.
+# this, cluster-scoped lookups (theia-update on compute → central's per) fail even though the scope is right.
 #
 # Gated on the registry's `tipc_bearer` (e.g. eth0); single-board rigs omit it.
 # Idempotent: `tipc bearer enable` is a no-op-ish re-run (already-enabled errors

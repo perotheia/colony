@@ -5,7 +5,7 @@
 #
 # theia-run.sh is the OTA-CORRECT launcher: it REQUIRES $THEIA_ROOT_DIR/current
 # (the release symlink the supervisor launches children from) and does NOT
-# re-provision/clobber it — so a Mender/UCM `current → releases/<ver>` flip + FC
+# re-provision/clobber it — so a `current → releases/<ver>` flip + FC
 # restart sticks. (run-supervisor.sh, the docker-compose container entrypoint,
 # OWNS + re-asserts `current` on every boot — fatal for OTA; NOT used here.)
 #

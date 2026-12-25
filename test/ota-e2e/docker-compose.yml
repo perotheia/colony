@@ -11,7 +11,7 @@
 # dalek) with no port/etcd collisions, and the GUI gRPC ports are mapped explicitly.
 #
 #   central     a Theia rig (systemd) — services slice + etcd + mender-gw, inst 0
-#   compute     a Theia rig (systemd) — ucm + shwa, inst 1
+#   compute     a Theia rig (systemd) — shwa, inst 1
 #   controller  drives colony ansible (docker-conn) + enroll-rig.sh + fleet.py
 #   s3          the THEIA artifact S3 (theia-runtime/ + app plane): SeaweedFS, the SAME
 #               image + `server -s3` shape as the ground station's gs-s3 (minio/minio is

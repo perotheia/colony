@@ -27,8 +27,8 @@ are colony's; they drive the `theia` build and the `ground-station` Mender/OTA s
 1  fresh theia (+ submodules)
 2  build runtime+services from manifest.services.rig           → debs        (bazel)
 3  release those debs → S3 (SeaweedFS)  theia-runtime/<ver>/
-4  colony provision+orchestrate master + zonal FROM S3         central (master) = the singletons (com/per/sm/phm/vucm/…)
-   (NO rebuild — just serialized manifests, arch/os per board)  compute (zonal)  = ucm + shwa
+4  colony provision+orchestrate master + zonal FROM S3         central (master) = the singletons (com/per/sm/phm/ucm/…)
+   (NO rebuild — just serialized manifests, arch/os per board)  compute (zonal)  = shwa
 4b com mutual-TLS regressions (fleet cert from the throwaway CA via pki-enroll)
 5  compose the app-plane release trees (theia demo/ was retired 2026-07-10)
 6+7 pack them as SIGNED .mender → S3
@@ -102,7 +102,7 @@ fidelity and where it can run:
 | exercises the eth bearer | no | **yes** |
 
 So the container test validates the genuine cross-namespace TIPC link (broadcast-link
-up; compute sees central's `per_manager:0`, central sees compute's `ucm:1`), the
+up; compute sees central's `per_manager:0`, central sees compute's `shwa`), the
 `machine_instance` 0/1 addressing, and the GUI gRPC surface — none of which the
 host-net model exercised. See [Container TIPC](#how-containers-handle-tipc).
 

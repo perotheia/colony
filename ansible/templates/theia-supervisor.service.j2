@@ -5,7 +5,7 @@
 # lives in ONE place — the unit just owns the lifecycle (restart, boot order).
 #
 # theia-run.sh REQUIRES $THEIA_ROOT_DIR/current (the release symlink); the
-# supervisor launches each child's ./bin/<svc> from it, and a Mender/UCM OTA flip
+# supervisor launches each child's ./bin/<svc> from it, and an update's flip
 # of current → releases/<ver> + FC restart sticks (the launcher never re-asserts
 # current). The supervisor BINARY stays at /opt/theia/bin/supervisor (the updater).
 #
@@ -22,7 +22,7 @@ Environment=THEIA_ROOT_DIR=/opt/theia
 Environment=THEIA_MACHINE={{ machine }}
 # L4-C: the supervisor shifts each child node's --tipc instance by this index
 # (central=0, compute=1, …) so the same FC binary binds a per-board cluster
-# address. V-UCM reaches a specific board's UCM via connect_instance(idx).
+# address.
 Environment=THEIA_MACHINE_INSTANCE={{ machine_instance | default('0') }}
 {% if tipc_netid | default('') | string | length > 0 %}
 # Per-rig TIPC cluster isolation: theia-run sets the namespace netid before the
@@ -32,8 +32,8 @@ Environment=THEIA_TIPC_NETID={{ tipc_netid }}
 {% endif %}
 {% if tipc_scope | default('') == 'cluster' %}
 # L4-B multi-board: publish node services at TIPC CLUSTER scope so a remote
-# board's nodes are reachable over the eth TIPC bearer (the compute board's UCM
-# reaches central's per; V-UCM reads cross-board). Single-board rigs omit this
+# board's nodes are reachable over the eth TIPC bearer (theia-update on
+# the compute board reaches central's per). Single-board rigs omit this
 # (default NODE scope keeps co-clustered rigs from seeing each other's services).
 Environment=THEIA_TIPC_SCOPE=cluster
 {% if com_insecure | default(false) | bool %}
