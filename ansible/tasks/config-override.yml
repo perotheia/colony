@@ -86,7 +86,7 @@
     mode: "0644"
   # Only FCs that ACTUALLY have an override (machine or target) — pure-base FCs
   # were already pushed verbatim by seed-config.yml, so re-pushing them here
-  # would just churn formatting and trip a needless supervisor reload.
+  # would just churn formatting.
   #
   # EXCLUDE executor.json: combine(recursive=True) REPLACES lists, and the
   # supervisor tree's children[] is a list — a partial executor override (e.g.
@@ -100,4 +100,3 @@
        | map('basename') | reject('equalto', 'executor.json') | unique | list }}
   loop_control:
     label: "{{ deploy_target }}/{{ item | basename }}"
-  notify: "reload supervisor"

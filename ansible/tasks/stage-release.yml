@@ -40,4 +40,3 @@
       - "runtime-{{ release_version | default(runtime_version | default('local', true), true) }}"
   register: _first
   changed_when: "'unchanged' not in _first.stdout"
-  notify: "reload supervisor"
