@@ -76,6 +76,11 @@ _EXTRA_KEY_RE = re.compile(r"^[a-z_][a-z0-9_]{0,63}\Z")
 # leading '-'
 _EXTRA_STR_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:+@-]{0,127}\Z")
 _SECRET_STR_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:+@-]{0,1023}\Z")
+_SECRET_PER_KEY = {
+    # a station's signed run, as the ground station passes it (its text, its signature and the station's
+    # certificate, each base64 for URLs; ground-station api/gs_api/stationrun.py): longer than other secrets
+    "provision_run": re.compile(r"^[A-Za-z0-9_-]{16,11000}\.[A-Za-z0-9_-]{16,1400}\.[A-Za-z0-9_-]{100,8000}\Z"),
+}
 _EXTRA_PER_KEY = {                       # tighter shapes for the keys the GS sends
     "role": _ROLE_RE,
     "ansible_user": _USER_RE,
@@ -185,7 +190,7 @@ def create_app() -> FastAPI:
         if req.host is not None:
             _check("host", req.host, _HOST_RE)
         _check_vars("extra", req.extra, _EXTRA_STR_RE, _EXTRA_PER_KEY)
-        _check_vars("secrets", req.secrets, _SECRET_STR_RE)
+        _check_vars("secrets", req.secrets, _SECRET_STR_RE, _SECRET_PER_KEY)
         # registry-free: a request carrying an explicit host (the device's Mender
         # reachable_ip, + role in extra) needs NO registry entry — colony resolves
         # everything from Mender + the S3 manifest. Only a bare CLI-style request

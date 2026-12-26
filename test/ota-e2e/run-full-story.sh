@@ -16,9 +16,10 @@
 # the boards via the docker connection. Driven entirely locally.
 #
 # com mutual TLS is MANDATORY on these rigs (theia-run.sh: THEIA_COM_TLS_REQUIRED=1):
-# the test never sets com_insecure. A throwaway fleet CA lives in the controller
-# (helpers/pki-signer.py runs ground-station's routers/pki.py) and every rig gets
-# /etc/theia/pki through colony's NORMAL path (tasks/pki-enroll.yml, gs_pki_url).
+# the test never sets com_insecure. A throwaway vault lives in the controller
+# (helpers/pki-signer.py runs ground-station's signer, vault/gs_vault, with one station)
+# and every rig gets /etc/theia/pki through colony's NORMAL path (tasks/pki-enroll.yml,
+# gs_pki_url), for the station's signed run that the provision carries as a secret.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; cd "$HERE"
 # CHERE = this dir's path INSIDE the controller container (repos mount at /repo).
@@ -45,8 +46,8 @@ MENDER_EMAIL="admin@docker.mender.io"; MENDER_PASS="password123"
 # S3 credentials (seaweedfs-s3.json identity `theia`); the variable names are the ones
 # push-runtime-s3.sh + `theia cert copy` read (kept from the MinIO days).
 export MINIO_USER=theia MINIO_PASSWORD=theiaminio
-# The throwaway fleet signer (controller-local) + its API key (fresh per run).
-PKI_PORT=8099; GS_API_KEY="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+# The throwaway fleet signer (controller-local). No key: a board's certificate is given for a station's run.
+PKI_PORT=8099; RUNS=/tmp/e2e-runs
 PKI_URL="http://127.0.0.1:$PKI_PORT"; OPDIR=/tmp/e2e-operator
 RTVER="e2e-local"                 # the runtime_version the registries pin
 # Board image base MUST match THIS (build) host's distro — `theia dist` links the
@@ -230,27 +231,29 @@ for b in central compute; do
   for i in $(seq 1 30); do ctl "ansible -i 'ota-$b,' ota-$b -c community.docker.docker -m ping" >/dev/null 2>&1 && break
     sleep 2; [ "$i" = 30 ] && die "docker-conn $b"; done; ok "controller → $b"
 done
-# The THROWAWAY fleet CA (TEST ONLY): the controller runs the ground station's own
-# signer (routers/pki.py, loaded from the ground-station checkout) on its loopback.
-# colony provision/orchestrate get -e gs_pki_url=<it>, so tasks/pki-enroll.yml — the
-# path a field rig takes — generates each rig's key ON the rig, carries the CSR here
-# and installs /etc/theia/pki/{device.crt,device.key,ca.crt}. The CA dies with the
-# controller container. NO com_insecure anywhere: com on these rigs must serve mTLS.
-docker exec -d ota-controller sh -c "GS_PKI_DIR=/tmp/e2e-fleet-ca GS_API_KEY=$GS_API_KEY \
-  python3 /repo/colony/test/ota-e2e/helpers/pki-signer.py --port $PKI_PORT >/tmp/pki-signer.log 2>&1"
+# The THROWAWAY vault (TEST ONLY): the controller runs the ground station's own
+# signer (vault/gs_vault, from the ground-station checkout) on its loopback, with one
+# station; the station signs a run for each board into $RUNS/<board>.json. colony
+# provision gets -e gs_pki_url=<it> and that file as its secrets (COLONY_SECRETS_FILE,
+# as colony-api passes the run the ground station got), so tasks/pki-enroll.yml — the
+# path a field rig takes — generates each rig's key ON the rig, carries the CSR and the
+# run here and installs /etc/theia/pki/{device.crt,device.key,ca.crt}. The vault dies
+# with the controller container. NO com_insecure anywhere: com on these rigs must serve mTLS.
+docker exec -d ota-controller sh -c "GS_VAULT_DIR=/tmp/e2e-vault python3 /repo/colony/test/ota-e2e/helpers/pki-signer.py \
+  --port $PKI_PORT --runs $RUNS --units central,compute --operator-dir $OPDIR >/tmp/pki-signer.log 2>&1"
 for i in $(seq 1 30); do
-  ctl "curl -sf -H 'X-GS-Key: $GS_API_KEY' $PKI_URL/api/pki/ca >/dev/null" 2>/dev/null && break
+  ctl "curl -sf $PKI_URL/api/pki/ca >/dev/null" 2>/dev/null && break
   sleep 1; [ "$i" = 30 ] && die "the e2e fleet signer did not come up ($(docker exec ota-controller cat /tmp/pki-signer.log 2>&1 | tail -3))"
 done
-ctl "curl -s -o /dev/null -w '%{http_code}' $PKI_URL/api/pki/ca" | grep -q 401 \
-  || die "the e2e fleet signer answers without the API key"
-ok "throwaway fleet CA up in the controller ($PKI_URL, API-key gated)"
+ctl "curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -X POST \
+  --data '{\"device_id\": \"central\", \"csr_pem\": \"x\", \"run\": \"\"}' $PKI_URL/api/pki/board-certificate" | grep -q 403 \
+  || die "the e2e fleet signer gives a board's certificate without a station's run"
+ok "throwaway vault up in the controller ($PKI_URL; a board's certificate for a station's run only)"
 # colony is S3-EXCLUSIVE (registry-free): drive it by --host + --role, exactly
 # as the Ground Station does. The docker test rigs use the docker connection, so
 # pass target_connection=community.docker.docker (not ansible_connection — the
 # playbook add_host reads target_connection). role: central=master, compute=zonal.
-# GS_API_KEY: pki-enroll.yml sends it to the signer (lookup('env', 'GS_API_KEY')).
-CENV="THEIA_WORKSPACE=/repo/theia COLONY_ANSIBLE=/repo/colony/ansible GS_API_KEY=$GS_API_KEY"
+CENV="THEIA_WORKSPACE=/repo/theia COLONY_ANSIBLE=/repo/colony/ansible"
 MAN="-e manifest_dir=/repo/theia/dist/manifest"
 RUN="-e theia_run_src=/repo/theia/platform/runtime/ota/theia-run.sh"
 DCONN="-e target_connection=community.docker.docker"
@@ -271,7 +274,8 @@ for spec in "central master 0 false" "compute zonal 1 true"; do
   EV="$EV -e tipc_bearer=eth0 -e tipc_scope=cluster -e deb_arch=amd64"
   [ "$b" = central ] && EV="$EV -e etcd_listen_host=0.0.0.0 -e etcd_advertise_host=central"
   log "provision $b (Phase 1, role=$role)"
-  ctl "$CENV /repo/colony/bin/colony provision $b --host ota-$b --role $role $EV -e mender_artifacts_dir=/repo/theia/platform/runtime/ota" \
+  # the station's run for this board, as a secrets file (never argv): pki-enroll.yml sends it with the CSR
+  ctl "COLONY_SECRETS_FILE=$RUNS/$b.json $CENV /repo/colony/bin/colony provision $b --host ota-$b --role $role $EV -e mender_artifacts_dir=/repo/theia/platform/runtime/ota" \
     || die "provision $b failed"
   log "orchestrate $b (install runtime+services FROM S3, start)"
   ctl "$CENV /repo/colony/bin/colony orchestrate $b --host ota-$b --role $role $EV $RUN -e autostart=true" \
@@ -306,11 +310,12 @@ for b in central compute; do
     [ ! -e /opt/theia/config/com-insecure ]' || die "com_insecure_absent: $b runs com in DEBUG plaintext"
 done
 ok "pki_rig_identity: both rigs hold a fleet cert (CN=$(docker exec ota-central openssl x509 -in /etc/theia/pki/device.crt -noout -subject | sed 's/.*CN *= *//;s/,.*//')) chained to the e2e CA; com_insecure_absent"
-# (b) the test OPERATOR's client certificate, from the same signer via the ground
-#     station's own tools/operator-cert.sh (role operator: observe, no Provision).
-ctl "GS=$PKI_URL GS_API_KEY=$GS_API_KEY THEIA_FLEET_DIR=$OPDIR bash /repo/ground-station/tools/operator-cert.sh e2e-operator >/dev/null" \
-  || die "operator-cert.sh against the e2e signer failed"
-ok "operator certificate issued (e2e-operator, role operator)"
+# (b) the test OPERATOR's client certificate, from the same signer, asked as a person
+#     asks: a request signed with an SSH key listed for the fleet (helpers/pki-signer.py
+#     --operator-dir; role operator: observe, no Provision). No key of the station buys it.
+ctl "openssl verify -CAfile $OPDIR/ca.crt $OPDIR/operator.crt >/dev/null && openssl x509 -in $OPDIR/operator.crt -noout -subject | grep -q 'OU *= *operator'" \
+  || die "the e2e signer gave no operator certificate"
+ok "operator certificate issued (e2e-operator, role operator, for a listed SSH key)"
 # (c) com on each rig that RUNS com (the master's singletons — zonal runs none):
 #     operator cert → ListMachines; plaintext / no client cert / foreign CA / wrong
 #     rig name → refused. helpers/com-mtls-check.py names each check.

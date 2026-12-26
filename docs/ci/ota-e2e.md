@@ -15,8 +15,9 @@ are colony's; they drive the `theia` build and the `ground-station` Mender/OTA s
 - Driver: [`test/ota-e2e/run-full-story.sh`](https://github.com/perotheia/colony/blob/main/test/ota-e2e/run-full-story.sh)
 - Status: runs on `ubuntu-24.04` (pinned). Schedule `0 3 * * *` + `workflow_dispatch`.
 - com **mutual TLS is mandatory** on the rigs: a throwaway fleet CA in the controller
-  (`helpers/pki-signer.py` = ground-station `routers/pki.py`), rigs enrolled through
-  colony's `tasks/pki-enroll.yml` (`gs_pki_url`); regression checks listed in
+  (`helpers/pki-signer.py` = ground-station's signer, `vault/gs_vault`, with one station),
+  rigs enrolled through colony's `tasks/pki-enroll.yml` (`gs_pki_url`, a station's run per
+  board); regression checks listed in
   `test/ota-e2e/README.md`. S3 = SeaweedFS (the GS's `gs-s3` image); images by digest.
 
 ---

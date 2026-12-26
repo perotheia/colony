@@ -22,8 +22,8 @@
 #
 # com mutual TLS: the boards' com REQUIRES the fleet certificate (theia-run.sh,
 # THEIA_COM_TLS_REQUIRED=1). The controller runs a throwaway fleet signer
-# (helpers/pki-signer.py = ground-station's routers/pki.py) and colony provision
-# lays /etc/theia/pki through the normal path (tasks/pki-enroll.yml, gs_pki_url).
+# (helpers/pki-signer.py = ground-station's signer, vault/gs_vault) and colony provision
+# lays /etc/theia/pki through the normal path (tasks/pki-enroll.yml, gs_pki_url, a station's run).
 #
 # Boards run systemd as PID 1 → privileged + cgroup mount. NET_ADMIN lets the TIPC
 # bearer enable on eth0. The Mender server (ground-station up.sh) is joined to this

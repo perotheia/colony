@@ -1,13 +1,25 @@
 # pki-enroll.yml — the rig's OWN key pair and its fleet certificate (hardening C2/C3; design: per-device PKI).
-# The key is generated ON the rig and never leaves it; the controller carries the CSR to the GS signer and
-# brings the certificate back over the ssh channel it already trusts. Runs at provision and at every
-# orchestrate (renewal: certificates live 90 days). Skipped when no signer is configured (gs_pki_url empty).
+# The key is generated ON the rig and never leaves it; the controller carries the CSR to the ground station
+# and brings the certificate back over the ssh channel it already trusts.
+# PROVISIONING IS A STATION'S DEED: the certificate is given for the run a STATION signed for this unit
+# (`provision_run`, a secret of the play: the ground station passes it, colony keeps it in a 0600 file and
+# never in argv or the journal). No key buys one. Runs at provision only: the certificate lasts the board's
+# life, no orchestrate renews it, and a new one comes from a station's run again (a provision).
+# Skipped when no signer is configured (gs_pki_url empty); refused when one is and the play has no run.
 #   /etc/theia/pki/device.key   0640 root:<theia group if it exists>   (never read by the controller)
 #   /etc/theia/pki/device.crt   CN = the rig's device id, SAN URI theia:rig:<id>, clientAuth + serverAuth
 #   /etc/theia/pki/ca.crt       the fleet CA
 - name: "PKI: the rig's device id"
   ansible.builtin.set_fact:
     _pki_id: "{{ mender_device_id | default(inventory_hostname) }}"
+
+- name: "PKI: a station's run is there (no certificate without one)"
+  ansible.builtin.assert:
+    that: (provision_run | default('') | length) > 0
+    fail_msg: >-
+      a board's certificate is given for a station's signed run, and this play has none: provision through the
+      ground station (at the station: tools/station.py provision <unit> <address>)
+    quiet: true
 
 # /etc/theia first, world-traversable: creating /etc/theia/pki alone lets the file module make the parent with
 # the leaf's 0750 root:root, and the unprivileged supervisor (User=theia) then cannot reach its certificate
@@ -32,17 +44,15 @@
   register: _pki_csr
   changed_when: false
 
-- name: "PKI: the controller asks the GS signer"
+- name: "PKI: the controller asks the ground station, with the station's run"
   ansible.builtin.uri:
-    url: "{{ gs_pki_url }}/api/pki/sign"
+    url: "{{ gs_pki_url }}/api/pki/board-certificate"
     method: POST
     body_format: json
     body:
       device_id: "{{ _pki_id }}"
       csr_pem: "{{ _pki_csr.stdout }}"
-      role: rig
-    headers:
-      X-GS-Key: "{{ lookup('env', 'GS_API_KEY') }}"
+      run: "{{ provision_run }}"
     return_content: true
   register: _pki_signed
   delegate_to: localhost

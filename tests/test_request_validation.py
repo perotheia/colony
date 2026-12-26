@@ -101,6 +101,10 @@ GOOD = {"rig": "ai64-proto", "kind": "orchestrate", "host": "192.0.2.5",
                   "mender_device_id": "ai64-proto", "machine_instance": 2, "clean_app": False}}
 
 
+# a station's run as the ground station passes it: three parts of base64 for URLs, about 1100 characters
+RUN = ".".join(("eyJwdXJwb3NlIjogInByb3Zpc2lvbi1ydW4i" + "A" * 180, "MEUCIQ" + "b" * 89, "MIIC" + "c-_" * 260))
+
+
 @pytest.mark.parametrize("patch", [
     {"rig": "ai64 proto"}, {"rig": "x ansible_connection=local"}, {"rig": "-x"},
     {"host": "192.0.2.5 -oProxyCommand=x"}, {"host": "192.0.2.5\n"}, {"host": "h;reboot"}, {"host": "-oFoo"},
@@ -114,6 +118,9 @@ GOOD = {"rig": "ai64-proto", "kind": "orchestrate", "host": "192.0.2.5",
     {"extra": {"ansible_user": "root;id"}}, {"extra": {"runtime_version": "0.3.0 && x"}},
     {"extra": {"mender_device_id": "x y"}},
     {"secrets": {"vpn_authkey": "{{ lookup('pipe','id') }}"}}, {"secrets": {"Bad Key": SECRET}},
+    {"secrets": {"provision_run": "a.b.c"}}, {"secrets": {"provision_run": RUN + " x"}},
+    {"secrets": {"provision_run": RUN.replace(".", "{{", 1)}}, {"secrets": {"provision_run": RUN + ".more"}},
+    {"secrets": {"provision_run": "x" * 1100}},
 ])
 def test_create_rejects_bad_host_role_extra(created, patch):
     c = TestClient(app_mod.app)
@@ -132,11 +139,16 @@ def test_create_accepts_what_the_gs_sends(created):
                                                "ansible_user": "root"},
                                      "secrets": {"vpn_authkey": SECRET}}, headers=KEY)
     assert r.status_code == 200, r.text
+    assert len(RUN) > 1024
+    r = c.post("/deployments", json={"rig": "sk-tda4vm", "kind": "provision", "host": "ota-central:2201",
+                                     "extra": {"role": "central", "mender_device_id": "sk-tda4vm"},
+                                     "secrets": {"vpn_authkey": SECRET, "provision_run": RUN}}, headers=KEY)
+    assert r.status_code == 200 and RUN not in r.text, r.text
     r = c.post("/deployments", json={"rig": "x", "kind": "cleanup", "host": "192.0.2.5",
                                      "extra": {"role": "master", "clean_app": True, "clean_runtime": False}},
                headers=KEY)
     assert r.status_code == 200, r.text
-    assert len(created) == 3
+    assert len(created) == 4
 
 
 def test_validation_error_has_no_input(created):

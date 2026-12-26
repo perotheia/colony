@@ -43,13 +43,15 @@ need `--privileged` + the cgroup mount — the compose file sets this.
 
 A rig started through `theia-run.sh` REQUIRES mutual TLS for com (theia
 `THEIA_COM_TLS_REQUIRED=1`): no fleet certificate, no com. The test never sets
-`com_insecure`. Instead the controller runs a **throwaway fleet CA**:
-`helpers/pki-signer.py` serves ground-station's own `api/gs_api/routers/pki.py` on the
-controller's loopback (API-key gated), and `run-full-story.sh` passes
-`-e gs_pki_url=…` to colony provision/orchestrate, so every rig gets
-`/etc/theia/pki/{device.crt,device.key,ca.crt}` through the NORMAL path
-(`ansible/tasks/pki-enroll.yml`: the key is generated on the rig). The test operator
-certificate comes from the same signer via ground-station `tools/operator-cert.sh`.
+`com_insecure`. Instead the controller runs a **throwaway vault**:
+`helpers/pki-signer.py` runs ground-station's own signer (`vault/gs_vault`) on the
+controller's loopback with one station, which signs a run for each board. `run-full-story.sh`
+passes `-e gs_pki_url=…` to colony provision and the board's run as its secrets file
+(`COLONY_SECRETS_FILE`), so every rig gets `/etc/theia/pki/{device.crt,device.key,ca.crt}`
+through the NORMAL path (`ansible/tasks/pki-enroll.yml`: the key is generated on the rig,
+the certificate is given for the station's run, no key buys one, and it has no end). The test
+operator certificate comes from the same signer for a request signed with an SSH key listed
+for the fleet, as a person asks for theirs.
 
 Regression checks (named in the log; `helpers/com-mtls-check.py` + the driver):
 
