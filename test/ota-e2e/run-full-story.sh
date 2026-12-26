@@ -307,7 +307,7 @@ for b in central compute; do
 done
 ok "pki_rig_identity: both rigs hold a fleet cert (CN=$(docker exec ota-central openssl x509 -in /etc/theia/pki/device.crt -noout -subject | sed 's/.*CN *= *//;s/,.*//')) chained to the e2e CA; com_insecure_absent"
 # (b) the test OPERATOR's client certificate, from the same signer via the ground
-#     station's own tools/operator-cert.sh (role operator: observe, no Provision).
+#     station's own tools/operator-cert.sh (role operator: observe and control, no fleet management).
 ctl "GS=$PKI_URL GS_API_KEY=$GS_API_KEY THEIA_FLEET_DIR=$OPDIR bash /repo/ground-station/tools/operator-cert.sh e2e-operator >/dev/null" \
   || die "operator-cert.sh against the e2e signer failed"
 ok "operator certificate issued (e2e-operator, role operator)"

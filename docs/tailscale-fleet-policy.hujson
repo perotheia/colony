@@ -1,6 +1,6 @@
 // Theia fleet tailnet policy (colony / ground-station). Owner: tailnet admins.
-// Tags are applied by pre-authorised auth keys minted by ground-station enroll/rig_enroll.py
-// (TS_API_TOKEN): tag:fleet-gs for the ground station + provisioning server (panzer),
+// Tags are applied by pre-authorised, single-use auth keys made by the ground station
+// (api/gs_api/vpn.py, TS_API_TOKEN): tag:fleet-gs for the ground station + provisioning server (panzer),
 // tag:fleet-rig for every rig (BeagleBone AI-64, SK-TDA4VM, ...). Rigs never talk to each other.
 {
 	"tagOwners": {

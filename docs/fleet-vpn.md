@@ -40,12 +40,14 @@ Never in git, the bundle, or a chat. Renew before it expires (the console shows 
 
        TS_API_TOKEN=$(cat ~/.config/colony-fleet/ts_api_token) python3 -c "
        import tailscale_client as t
-       print(t.TailscaleClient().create_authkey(reusable=False, preauthorized=True,
+       print(t.TailscaleClient().create_authkey(preauthorized=True,
              tags=['tag:fleet-rig'], expiry_seconds=3600, description='rig-enroll <machine>'))"
 
-   `rig_enroll.py` does this for you when it provisions a rig over com gRPC.
-2. **Deliver** it to the rig at `/etc/theia/manifest/<machine>/certs/vpn.authkey` (mode 600): through
-   com's `Provision()` (`rig_enroll.py`), or out-of-band (scp) for a rig without com yet.
+   The ground station does this for you when it provisions a rig (`api/gs_api/vpn.py`): one key per rig, for
+   one use, an hour by default and a day at most.
+2. **Deliver** it to the rig at `/etc/theia/manifest/<machine>/certs/vpn.authkey` (mode 600): as colony's
+   deployment secret `vpn_authkey`, or out-of-band (scp). No call of com carries a key to a rig: the former
+   `Provision()` is gone (security model, rules Z2 and P4).
 3. **Join**: colony's `ansible/tasks/install-tailscale.yml` (included by `colony provision` when the GS passes
    `vpn_authkey` or `vpn_join=true`) installs
    Tailscale and runs `tailscale up --auth-key file:<key file> --hostname <machine> --accept-routes=false --accept-dns=false`.
@@ -78,9 +80,7 @@ Policy behaviour that day: GS -> rig :22 open; rig -> rig :22 blocked; rig -> GS
 
 ## Known issues / follow-ups
 
-- `tailscale_client.create_authkey()` defaults to `reusable=True` with a 90-day expiry: a leaked per-rig
-  key could enroll any number of devices for three months. Per-rig keys should default to single-use,
-  short-lived (callers in this doc pass them explicitly).
+- `tailscale_client.create_authkey()` makes single-use keys only, an hour by default and a day at most
+  (security model, rule P4). It once defaulted to a reusable key of 90 days.
 - The apt path pipes the unpinned `install.sh` into `sh`; the static path is pinned. Consider pinning the
   apt path to a version too.
-- `rig_enroll.py` needs com gRPC on the rig; rigs without the Theia runtime yet use the out-of-band path.
