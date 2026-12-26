@@ -8,10 +8,9 @@
 #   3. etcd-server ONLY on the etcd_machine (skip if etcd_external)
 #   4. an EMPTY executor.json (replace=no) so the supervisor boots + supervises
 #      nothing — the Phase-1 checkpoint
-#   5. install + enrol the Mender client (the one persistent agent; OTA only):
-#      debian rigs from the pinned apt package, opkg rigs (TI Arago) from the pinned
-#      cross-built tarball in the S3 runtime plane (tasks/install-mender-opkg.yml)
-#   opkg rigs skip, BY NAME: os-packages (apt), etcd (apt package)
+#   5. install + enrol the Mender client (the one persistent agent; OTA only),
+#      from the pinned apt package
+#   A rig that is not debian is refused before anything is laid (tasks/rig-class.yml).
 #
 # Run:  ansible-playbook provision.yml -l rpi4
 #       (theia.py `provision <machine>` wraps this, limiting to the host whose
@@ -104,6 +103,10 @@
     # local-checkout run with no S3).
     _mender_artifacts_default: "{{ manifest_dir }}/../../platform/runtime/ota"
   tasks:
+    # First of all: a rig that is not debian is refused before anything is laid on it.
+    - name: "Include rig classification (debian; any other is refused)"
+      ansible.builtin.include_tasks: tasks/rig-class.yml
+
     - name: "Base dirs"
       ansible.builtin.file:
         path: "{{ item }}"
@@ -113,9 +116,6 @@
         - "{{ theia_root }}"
         - "{{ theia_root }}/config"
 
-    - name: "Include rig classification (debian | opkg)"
-      ansible.builtin.include_tasks: tasks/rig-class.yml
-
     - name: "Include OS-package install (from machine.json os_packages)"
       ansible.builtin.include_tasks: tasks/os-packages.yml
       when: rig_class == 'debian'
@@ -123,11 +123,6 @@
     - name: "Include etcd (cluster singleton)"
       ansible.builtin.include_tasks: tasks/etcd.yml
       when: rig_class == 'debian'
-
-    - name: "NAMED SKIP (opkg rig): apt os_packages + etcd-server"
-      ansible.builtin.set_fact:
-        rig_skips: "{{ rig_skips + ['os-packages (apt)', 'etcd (apt package)'] }}"
-      when: rig_class != 'debian'
 
     - name: "Include the cross-board TIPC bearer (L4-B multi-board)"
       ansible.builtin.include_tasks: tasks/tipc-bearer.yml
@@ -140,16 +135,11 @@
         content: |
           {"name":"root","children":[]}
 
-    # Both rig classes get the Mender client: debian from the pinned apt package, opkg (TI Arago) from our
-    # cross-built tarball in the S3 runtime plane. The identity seed, OTA modules and verify key are
-    # one shared task (mender-client-common.yml), and the enrollment below is class-agnostic.
+    # The Mender client from the pinned apt package. The identity seed, OTA modules and verify key are one
+    # shared task (mender-client-common.yml).
     - name: "Include Mender client install (debian: pinned apt package)"
       ansible.builtin.include_tasks: tasks/install-mender.yml
       when: rig_class == 'debian'
-
-    - name: "Include Mender client install (opkg: the pinned Arago tarball from the S3 runtime plane)"
-      ansible.builtin.include_tasks: tasks/install-mender-opkg.yml
-      when: rig_class == 'opkg'
 
     - name: "Include Mender enrollment (server, CA, identity): the rig checks in PENDING"
       ansible.builtin.include_tasks: tasks/mender-enroll.yml
@@ -160,7 +150,7 @@
       when: (gs_pki_url | default('') | length) > 0
 
     # The fleet VPN join (docs/fleet-vpn.md): runs when the GS passed a key (vpn_authkey) or asked for it
-    # (vpn_join=true with a key already on the rig). Both rig classes (apt script / pinned static build).
+    # (vpn_join=true with a key already on the rig).
     - name: "Include the fleet VPN join (Tailscale)"
       ansible.builtin.include_tasks: tasks/install-tailscale.yml
       when: (vpn_authkey is defined and vpn_authkey | length > 0) or (vpn_join | default(false) | bool)

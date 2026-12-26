@@ -81,19 +81,9 @@
   changed_when: (_rt_before.stdout | default('')) != _rt_after.stdout
   when: (rig_class | default('debian')) == 'debian'
 
-- name: "Install runtime + services by UNPACKING the packages (opkg rigs: no dpkg; maintainer scripts not run)"
-  # A .deb is an ar archive with data.tar.*: Arago has ar + tar. The payload lands under /opt/theia like on a
-  # debian rig; what the postinst would do (the theia user, ownership) is done by colony's own tasks after.
-  ansible.builtin.shell:
-    cmd: >-
-      set -e; for d in {{ _runtime_debs | map(attribute='file') | map('basename') | map('regex_replace', '^', theia_root + '/ipk/') | join(' ') }}; do
-      t=$(mktemp -d); (cd "$t" && ar x "$d" && tar -xf data.tar.* -C /); rm -rf "$t"; done
-  register: _dpkg_opkg
-  when: (rig_class | default('debian')) == 'opkg'
-
 # ONE fact for "the runtime binaries changed" (the supervisor restarts on it). Two tasks registering the same
 # name was a bug: the SKIPPED one ran last and overwrote the other's result with changed=false, so a real
 # upgrade never restarted the stack (live UI test 2026-11-19: 0.3.1 installed, 0.3.0 processes kept running).
 - name: "Runtime binaries changed?"
   ansible.builtin.set_fact:
-    _runtime_changed: "{{ (_rt_after is defined and _rt_after is changed) or (_dpkg_opkg is defined and _dpkg_opkg is changed) }}"
+    _runtime_changed: "{{ _rt_after is defined and _rt_after is changed }}"

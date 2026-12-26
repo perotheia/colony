@@ -1,6 +1,5 @@
 # mender-client-common.yml — the CLASS-AGNOSTIC half of the Mender client install, shared by
 #   install-mender.yml       debian rigs (apt, pinned per distribution)
-#   install-mender-opkg.yml  opkg rigs (TI Arago: the cross-built client tarball from the S3 runtime plane)
 # Everything here is plain files + controller-side fetches: no package manager, no distro facts. It assumes the
 # client binaries are installed and /etc/mender + /var/lib/mender exist (each class creates them with its modes).
 #   device identity seed (device_type, artifact_info)
@@ -111,7 +110,7 @@
 
 # mender.conf is written LATER by mender-enroll.yml (the whole file, ArtifactVerifyKey ALWAYS set). At this point
 # the file may not exist yet, so only patch it when present (a rig whose conf is baked/pre-written, or a re-run);
-# never CREATE a partial conf here. (opkg rigs seed a fail-closed conf after this file: install-mender-opkg.yml.)
+# never CREATE a partial conf here.
 - name: "SWP verify key: mender.conf present?"
   ansible.builtin.stat:
     path: /etc/mender/mender.conf

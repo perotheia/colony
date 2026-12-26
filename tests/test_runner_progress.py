@@ -72,8 +72,8 @@ def test_progress_advances_while_running(fake, tmp_path):
     assert d["vpn_ip"] == "100.91.130.60"
     assert d["pki"] == {"serial": "5d3f9a0c41e2", "not_after": "2027-11-19T10:00:00Z"}
     assert d["mender_pubkey"].startswith("LS0tLS1CRUdJTiBQVUJMSUMgS0VZ")   # kept as a field (log cap must not cut it)
-    assert d["rig_class"] == "apt"
-    assert d["skipped_by_design"] == ["mender-artifact-install", "opkg-feed"]
+    assert d["rig_class"] == "debian"
+    assert d["skipped_by_design"] == ["mender-artifact-install", "os-packages (apt)"]
     p = d["progress"]
     assert p["current_task"] is None
     assert p["failed_task"] is None and p["failed_msg"] is None   # the ignored failure is not the play's

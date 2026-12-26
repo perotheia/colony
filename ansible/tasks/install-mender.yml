@@ -68,7 +68,6 @@
     - /var/lib/mender
     - /etc/mender
 
-# Identity seed, the theia update modules and the SWP verify key: the SAME tasks as the opkg
-# rigs (install-mender-opkg.yml), so the two classes cannot drift.
+# Identity seed, the theia update modules and the SWP verify key: plain files, in their own task file.
 - name: "Mender client: the class-agnostic half (identity seed, OTA modules, verify key)"
   ansible.builtin.include_tasks: mender-client-common.yml
