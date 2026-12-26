@@ -18,8 +18,11 @@ s3_endpoint: http://ota-s3:9000
 s3_runtime_bucket: theia-runtime
 
 # central is the etcd singleton. On a bridge it has its OWN netns, so it runs its
-# own etcd (no collision with the host/dalek etcd — unlike host networking). Bind
-# all-interfaces; compute reaches it by the `central` bridge alias.
+# own etcd (no collision with the host/dalek etcd — unlike host networking).
+# THIS TEST'S NAMED EXCEPTION to "the store listens on the board only" (security
+# model N5; ansible/tasks/etcd.yml): central's store is bound to the test bridge so
+# that compute could reach it by the `central` alias. The bridge is the test's own
+# closed network; no real fleet sets this.
 etcd_external: false
 etcd_listen_host: 0.0.0.0
 etcd_advertise_host: central

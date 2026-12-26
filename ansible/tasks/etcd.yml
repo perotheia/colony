@@ -5,11 +5,16 @@
 # etcd_external is set per-run (-e etcd_external=true) or via a host var; default
 # unset → install on the etcd host.
 #
-# L4-B SHARED ETCD: the central board runs THE one etcd for the whole robot; the
-# compute boards' `per` point their etcd_endpoint at it (the registry's
-# etcd_endpoint config-override). So etcd must listen on a REACHABLE address, not
-# just localhost. `etcd_listen_host` (default 0.0.0.0) + `etcd_advertise_host`
-# (default the rig's ansible_host) drive the listen/advertise URLs.
+# THE STORE LISTENS ON THE BOARD ONLY (security model, rule N5). The configuration
+# store has no login: whoever reaches its port writes the firewall's rules and the
+# place keys are read from. So the default of `etcd_listen_host`, here and in
+# provision.yml, is 127.0.0.1, and a missing value never opens the store
+# (tests/test_config_store_on_the_board.py). `etcd_advertise_host` (default the
+# rig's ansible_host) is only what etcd tells its clients.
+#
+# A board whose store another board must reach is a NAMED EXCEPTION: that rig's
+# own registry sets etcd_listen_host, and says why beside it. No real fleet has
+# one today; TLS between boards (N5) is not built yet.
 - name: "Etcd-server (cluster singleton)"
   ansible.builtin.apt:
     name: etcd-server
@@ -20,15 +25,14 @@
     - not (etcd_external | default(false) | bool)
 
 # /etc/default/etcd — the listen/advertise URLs + ETCD_UNSUPPORTED_ARCH for arm64
-# boards (focal's etcd 3.2 REFUSES to start on aarch64 without it). Templated so a
-# compute board reaches the central's etcd over eth.
+# boards (focal's etcd 3.2 REFUSES to start on aarch64 without it).
 - name: "Configure etcd listen/advertise + arm64 flag (/etc/default/etcd)"
   ansible.builtin.copy:
     dest: /etc/default/etcd
     mode: "0644"
     content: |
-      # Managed by colony etcd.yml — L4-B shared-etcd config.
-      ETCD_LISTEN_CLIENT_URLS=http://{{ etcd_listen_host | default('0.0.0.0') }}:2379
+      # Managed by colony etcd.yml. The store listens on the board only unless this rig is a named exception.
+      ETCD_LISTEN_CLIENT_URLS=http://{{ etcd_listen_host | default('127.0.0.1') }}:2379
       ETCD_ADVERTISE_CLIENT_URLS=http://{{ etcd_advertise_host | default(ansible_host) }}:2379
       {% if ansible_architecture == 'aarch64' %}
       ETCD_UNSUPPORTED_ARCH=arm64
