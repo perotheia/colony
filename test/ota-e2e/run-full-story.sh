@@ -265,7 +265,8 @@ PKI="-e gs_pki_url=$PKI_URL"
 for spec in "central master 0 false" "compute zonal 1 true"; do
   set -- $spec; b=$1; role=$2; inst=$3; ext=$4
   # the multi-board facts the (no longer read) registry/*.yml carried: the cross-board
-  # TIPC eth bearer + cluster scope; central's etcd listens on the bridge for compute.
+  # TIPC eth bearer + cluster scope; central's etcd listens on the bridge for compute: this test's named
+  # exception to "the store listens on the board only" (registry/central.yml says why).
   EV="$MAN $DCONN $DUSER $S3E $PKI -e role=$role -e machine_instance=$inst -e etcd_external=$ext"
   EV="$EV -e tipc_bearer=eth0 -e tipc_scope=cluster -e deb_arch=amd64"
   [ "$b" = central ] && EV="$EV -e etcd_listen_host=0.0.0.0 -e etcd_advertise_host=central"

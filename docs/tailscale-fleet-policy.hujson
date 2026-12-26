@@ -26,14 +26,8 @@
 		{"src": ["tag:fleet-rig"], "dst": ["tag:fleet-gs"], "ip": ["tcp:443"]},
 	],
 
-	"ssh": [
-		{
-			"action": "check",
-			"src":    ["autogroup:member"],
-			"dst":    ["autogroup:self"],
-			"users":  ["autogroup:nonroot"],
-		},
-	],
+	// No "ssh" section: the VPN's own shell feature is off (security model, rule H7). No board runs
+	// `tailscale up --ssh`, and this policy grants no VPN shell to anybody (tests/test_vpn_shell_off.py).
 
 	"tests": [
 		{"src": "tag:fleet-gs",  "accept": ["tag:fleet-rig:22", "tag:fleet-rig:7700"], "deny": ["tag:fleet-rig:13400", "tag:fleet-rig:2379"]},
