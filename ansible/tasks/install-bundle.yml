@@ -1,7 +1,6 @@
 # install-bundle.yml — copy the per-machine .deb to the rig + dpkg --install it.
 # Drops every binary (supervisor + FCs) at /opt/theia/bin/<name>. == orchestration.pp
-# step 1. (.deb preferred; .ipk is the opkg hatch — same ar archive, dpkg installs
-# either.)
+# step 1.
 - name: "Copy the per-machine .deb to the rig — {{ machine }}"
   ansible.builtin.copy:
     src: "{{ deb_src }}"

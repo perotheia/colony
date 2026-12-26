@@ -59,7 +59,7 @@ fatal: [ai64-proto]: FAILED! => {"changed": false, "msg": "probe not installed"}
 
 TASK [Rig class + what was skipped for it — master] ****************************
 ok: [ai64-proto] => {
-    "msg": "rig_class=apt; skipped by design: mender-artifact-install, opkg-feed"
+    "msg": "rig_class=debian; skipped by design: mender-artifact-install, os-packages (apt)"
 }
 
 PLAY RECAP *********************************************************************

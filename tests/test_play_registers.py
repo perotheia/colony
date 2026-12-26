@@ -1,5 +1,5 @@
 """Regression (live UI test 2026-11-19): two tasks in install-runtime-s3.yml registered `_dpkg`; on a debian rig
-the SKIPPED opkg task ran last and overwrote the result with changed=false, so a runtime upgrade never
+the SKIPPED second task ran last and overwrote the result with changed=false, so a runtime upgrade never
 restarted the supervisor (0.3.1 installed, 0.3.0 processes kept running). A register name is unique per file."""
 import re
 from collections import Counter

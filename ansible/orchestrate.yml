@@ -116,7 +116,7 @@
     # Runtime+services source: PULL FROM S3 (theia-runtime/<runtime_version>) when
     # runtime_version is set (the fleet flow — official tag or dev rc, no local deb
     # needed); else the legacy local-bundle path (dist/manifest/<rig>/<rig>.deb).
-    - name: "Include rig classification (debian | opkg)"
+    - name: "Include rig classification (debian; any other is refused)"
       ansible.builtin.include_tasks: tasks/rig-class.yml
 
     - name: "Install runtime+services FROM S3 (runtime_version pinned)"

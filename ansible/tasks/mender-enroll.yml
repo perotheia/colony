@@ -107,7 +107,7 @@
   failed_when: false               # a missing key is reported below, it does not fail the provision
 
 - name: "Mender: the client's PUBLIC key (derived on the rig)"
-  # POSIX sh (no bash, no pipefail): an opkg rig need not have bash. openssl failing = no output = no line.
+  # POSIX sh (no bash, no pipefail). openssl failing = no output = no line.
   ansible.builtin.shell:
     cmd: >-
       pub="$(openssl pkey -in {{ mender_agent_key | default('/var/lib/mender/mender-agent.pem') | quote }} -pubout)"
