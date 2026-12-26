@@ -29,6 +29,10 @@ from pydantic import BaseModel
 from . import __version__, registry
 from .runner import RigBusy, runner
 
+# The fleet's ssh key, as the user that runs this service has it (the container's own user, not root): the
+# same file that ssh and Ansible take by themselves. COLONY_SSH_KEY names another place.
+SSH_KEY_FILE = os.environ.get("COLONY_SSH_KEY") or os.path.join(os.path.expanduser("~"), ".ssh", "id_rsa")
+
 
 def _split_hostport(host: str):
     """Split an operator-entered 'ip[:port]' into (host, port). A local test rig
@@ -284,7 +288,7 @@ def create_app() -> FastAPI:
         )
         h, port = _split_hostport(host)
         cmd = ["ssh", "-o", "BatchMode=yes", "-o", "LogLevel=ERROR", *_SSH_TRUST,
-               "-o", "ConnectTimeout=8", "-i", "/root/.ssh/id_rsa"]
+               "-o", "ConnectTimeout=8", "-i", SSH_KEY_FILE]
         if port:
             cmd += ["-p", port]
         cmd += [f"{user}@{h}", remote]
@@ -305,7 +309,7 @@ def create_app() -> FastAPI:
         rig private key."""
         try:
             out = subprocess.run(
-                ["ssh-keygen", "-y", "-f", "/root/.ssh/id_rsa"],
+                ["ssh-keygen", "-y", "-f", SSH_KEY_FILE],
                 capture_output=True, text=True, timeout=10)
         except Exception as e:  # noqa: BLE001
             raise HTTPException(status_code=500, detail=f"pubkey: {e}")
@@ -336,7 +340,7 @@ def create_app() -> FastAPI:
         )
         h, port = _split_hostport(host)
         cmd = ["ssh", "-o", "BatchMode=yes", "-o", "LogLevel=ERROR", *_SSH_TRUST,
-               "-o", "ConnectTimeout=8", "-i", "/root/.ssh/id_rsa"]
+               "-o", "ConnectTimeout=8", "-i", SSH_KEY_FILE]
         if port:
             cmd += ["-p", port]
         cmd += [f"{user}@{h}", remote]

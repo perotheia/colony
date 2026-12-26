@@ -61,7 +61,9 @@ plays **inside the container**, so it mounts:
 
 - `/colony` — the colony repo (playbooks + `bin/colony`), read-only.
 - `/workspace` — the workspace (`deploy/config/*` overrides; a registry or a local `dist/manifest/*`, if any), `$THEIA_WORKSPACE`, read-only.
-- `/root/.ssh/id_rsa` — the dedicated fleet key authorized on the rigs (agentless SSH push), read-only.
+- `/home/colony/.ssh/id_rsa`: the dedicated fleet key authorized on the rigs (agentless SSH push), read-only.
+  The service runs as the user `colony` (10503, build argument `COLONY_API_UID`), not as root: the key file on
+  the host belongs to that number with mode 0400, and so does the journal's volume.
 - `colony-journal:/var/lib/colony` — deployment history.
 
 Wired in `ground-station/docker-compose.yml` as `colony-api` on the `mender`
