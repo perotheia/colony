@@ -54,18 +54,5 @@ etcd_advertise_host = 127.0.0.1
 # the user is constant for the fleet's rig image).
 ansible_user        = rigadmin
 
-# ----- lab rig (the dev bench: labhost controller, rpi4 + x86 boxes) -----------
-[rig_lab:children]
-rig_lab_central
-rig_lab_compute
-
-[rig_lab_central]
-# rig1-central is the ssh-config alias (user=rigadmin, host=192.0.2.22); the rpi4.
-rig1-central    ansible_host=192.0.2.22  ansible_user=rigadmin  machine=central
-
-[rig_lab_compute]
-# add compute nodes here, e.g.:
-# compute1 ansible_host=192.0.2.33  machine=compute
-
-[rig_lab:vars]
-rig_id = lab
+# The fleet's rigs are not listed here: the ground station passes each one (ansible_host, port, machine) when it
+# provisions or deploys. A local bench is described in a private inventory beside this one (-i), never here.
