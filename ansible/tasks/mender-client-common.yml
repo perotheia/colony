@@ -37,7 +37,7 @@
 - name: "Install the theia Mender update modules (shared task)"
   ansible.builtin.include_tasks: install-ota-modules.yml
 
-# Tailscale/VPN enrolment is its OWN flow (tools/rig-enroll over com gRPC) — not
+# Tailscale/VPN enrolment is its OWN flow (tasks/install-tailscale.yml) — not
 # here. This task only lands the OTA agent + the theia-release customization.
 
 # ── SWP artifact-verify key (app-plane authenticity) ─────────────────────────

@@ -312,7 +312,7 @@ done
 ok "pki_rig_identity: both rigs hold a fleet cert (CN=$(docker exec ota-central openssl x509 -in /etc/theia/pki/device.crt -noout -subject | sed 's/.*CN *= *//;s/,.*//')) chained to the e2e CA; com_insecure_absent"
 # (b) the test OPERATOR's client certificate, from the same signer, asked as a person
 #     asks: a request signed with an SSH key listed for the fleet (helpers/pki-signer.py
-#     --operator-dir; role operator: observe, no Provision). No key of the station buys it.
+#     --operator-dir; role operator: observe and control, no fleet management). No key of the station buys it.
 ctl "openssl verify -CAfile $OPDIR/ca.crt $OPDIR/operator.crt >/dev/null && openssl x509 -in $OPDIR/operator.crt -noout -subject | grep -q 'OU *= *operator'" \
   || die "the e2e signer gave no operator certificate"
 ok "operator certificate issued (e2e-operator, role operator, for a listed SSH key)"

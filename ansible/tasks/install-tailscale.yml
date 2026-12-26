@@ -1,8 +1,8 @@
 # install-tailscale.yml — join the rig to the Tailscale VPN. Included by a deploy
 # play (or run standalone) for a rig that must be reachable over the tunnel
 # (an outdoor Pi reached only over VPN). NM merely OBSERVES the tunnel
-# (vpn_observe → VPN_ESTABLISHED); tailscaled OWNS it. The auth key was written
-# by com's Provision() to certs/vpn.authkey (rig-enroll), or supplied out-of-band.
+# (vpn_observe → VPN_ESTABLISHED); tailscaled OWNS it. The auth key arrives as the
+# deployment secret vpn_authkey, or was supplied out-of-band; no call of com carries one.
 #
 # Idempotent: skips `tailscale up` when already Running.
 #
@@ -55,7 +55,7 @@
         daemon_reload: true
 
 # The key arrives as the deployment secret `vpn_authkey` (the GS mints it per rig: single-use, pre-authorised,
-# tag:fleet-rig, short-lived) or is already on the rig (com Provision / out-of-band). It is written 0600, used
+# tag:fleet-rig, short-lived) or is already on the rig (out-of-band). It is written 0600, used
 # through `--auth-key file:` (never on a command line) and removed after the join.
 - name: "Directory for the per-rig VPN auth key (0700)"
   ansible.builtin.file:
