@@ -394,8 +394,10 @@ log "STEP 8 — app OTA over Mender (central+compute)"
 # MAC identity) gets "dev auth: unauthorized" instead of landing PENDING. Wipe
 # the state (keeps the pulled images — no ~2GB re-pull).
 MENDER_SERVER_DIR="$SERVER_DIR" bash "$GROUND_STATION_DIR/mender/server/up.sh" reset
-MENDER_SERVER_DIR="$SERVER_DIR" bash "$GROUND_STATION_DIR/mender/server/up.sh" up
-MENDER_SERVER_DIR="$SERVER_DIR" bash "$GROUND_STATION_DIR/mender/server/up.sh" user "$MENDER_EMAIL" "$MENDER_PASS" 2>/dev/null||true
+# The gateway answers on this host alone; the boards reach it over the bridge. The password goes in a file.
+MENDER_BIND=127.0.0.1 MENDER_SERVER_DIR="$SERVER_DIR" bash "$GROUND_STATION_DIR/mender/server/up.sh" up
+( umask 077; printf '%s\n' "$MENDER_PASS" > "$SIGNDIR/mender-pass" )
+MENDER_SERVER_DIR="$SERVER_DIR" bash "$GROUND_STATION_DIR/mender/server/up.sh" user "$MENDER_EMAIL" "$SIGNDIR/mender-pass" || die "no admin at the Mender server"
 cp "$SERVER_DIR/compose/certs/mender.crt" "$GROUND_STATION_DIR/.srv-ca.crt"
 TRAEFIK="$(docker ps --filter name=traefik --format '{{.Names}}' | head -1)"
 docker network connect ota-e2e "$TRAEFIK" 2>/dev/null || true

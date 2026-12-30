@@ -71,8 +71,10 @@ fi
 ok "host etcd healthy"
 
 log "mender server up (clones+pulls on first run; trimmed ~1.4GB)"
-MENDER_SERVER_DIR="$SERVER_DIR" bash "$GROUND_STATION_DIR/mender/server/up.sh" up
-MENDER_SERVER_DIR="$SERVER_DIR" bash "$GROUND_STATION_DIR/mender/server/up.sh" user "$MENDER_EMAIL" "$MENDER_PASS" 2>/dev/null || true
+MENDER_BIND=127.0.0.1 MENDER_SERVER_DIR="$SERVER_DIR" bash "$GROUND_STATION_DIR/mender/server/up.sh" up
+PASSFILE="$(mktemp)"; printf '%s\n' "$MENDER_PASS" > "$PASSFILE"
+MENDER_SERVER_DIR="$SERVER_DIR" bash "$GROUND_STATION_DIR/mender/server/up.sh" user "$MENDER_EMAIL" "$PASSFILE" || true   # it is there already after --keep
+rm -f "$PASSFILE"
 SRV="https://127.0.0.1"
 ok "mender server up ($SRV)"
 
