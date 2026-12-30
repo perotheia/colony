@@ -287,8 +287,9 @@ docker exec ota-central sh -c 'ls /opt/theia/releases/runtime-'"$RTVER"'/bin/ >/
 ok "master/zonal base from S3: central=$(bfc central) FCs [$(fcs central)] compute=$(bfc compute) FCs [$(fcs compute)]"
 # The supervisor really holds its file capabilities (setcap.yml): the running process.
 caps_ok() { for b in central compute; do
-  docker exec "ota-$b" sh -c 'grep -q "^CapEff:.*0*801000$" /proc/$(pgrep -x supervisor)/status' \
-    || die "supervisor_capabilities: $b: supervisor runs without cap_sys_nice,cap_net_admin ($1)"; done
+  docker exec "ota-$b" pgrep -x supervisor >/dev/null || die "supervisor_capabilities: $b: no supervisor runs ($1); its journal is in logs/"
+  docker exec "ota-$b" sh -c 'grep -qE "^CapEff:[[:space:]]0*8010e0$" /proc/$(pgrep -x supervisor)/status' \
+    || die "supervisor_capabilities: $b: the supervisor has other rights than the five of setcap.yml ($1)"; done
   ok "supervisor_capabilities ($1)"; }
 caps_ok "after provision"
 # the zonal contract: compute runs shwa (NOT demo apps yet).

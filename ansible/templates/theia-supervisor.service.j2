@@ -44,7 +44,7 @@ Environment=THEIA_COM_INSECURE=1
 # theia-run.sh: require current, set THEIA_SUPERVISOR_MANIFEST + LD_LIBRARY_PATH=
 # $THEIA_ROOT_DIR/current/lib, then exec /opt/theia/bin/supervisor.
 ExecStart=/opt/theia/bin/theia-run
-# Run UNPRIVILEGED. The supervisor is NOT root: its two caps come from FILE
+# Run UNPRIVILEGED. The supervisor is NOT root: its few caps come from FILE
 # capabilities on /opt/theia/bin/supervisor (setcap +eip, theia-runtime
 # postinst), which the kernel honors on exec for any user. The theia user
 # owns /opt/theia (postinst chown) so the launcher can write device-state

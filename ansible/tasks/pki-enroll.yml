@@ -6,7 +6,7 @@
 # never in argv or the journal). No key buys one. Runs at provision only: the certificate lasts the board's
 # life, no orchestrate renews it, and a new one comes from a station's run again (a provision).
 # Skipped when no signer is configured (gs_pki_url empty); refused when one is and the play has no run.
-#   /etc/theia/pki/device.key   0640 root:<theia group if it exists>   (never read by the controller)
+#   /etc/theia/pki/device.key   0640 root:theia   (never read by the controller)
 #   /etc/theia/pki/device.crt   CN = the rig's device id, SAN URI theia:rig:<id>, clientAuth + serverAuth
 #   /etc/theia/pki/ca.crt       the fleet CA
 - name: "PKI: the rig's device id"
@@ -24,14 +24,22 @@
 # /etc/theia first, world-traversable: creating /etc/theia/pki alone lets the file module make the parent with
 # the leaf's 0750 root:root, and the unprivileged supervisor (User=theia) then cannot reach its certificate
 # (theia-run.sh: "no fleet certificate", com refuses to start). Found by the container OTA e2e on a fresh rig.
+# And the group first of all: on a fresh board nothing has made it yet, the runtime's package comes with the
+# orchestrate after this. Left out, the folder stayed root's alone, com refused, and the whole tree went down.
+- name: "PKI: the runtime's group, which reads the key"
+  ansible.builtin.group:
+    name: theia
+    system: true
+
 - name: "PKI: directories (/etc/theia traversable, pki/ 0750)"
   ansible.builtin.file:
     path: "{{ item.path }}"
     state: directory
     mode: "{{ item.mode }}"
+    group: "{{ item.group }}"
   loop:
-    - { path: /etc/theia, mode: "0755" }
-    - { path: /etc/theia/pki, mode: "0750" }
+    - { path: /etc/theia, mode: "0755", group: root }
+    - { path: /etc/theia/pki, mode: "0750", group: theia }
 
 - name: "PKI: generate the device key ON the rig (once)"
   ansible.builtin.shell:
@@ -79,10 +87,12 @@
       [ "$a" = "$b" ]
   changed_when: false
 
-- name: "PKI: the runtime user may read the key (when the theia group exists)"
-  ansible.builtin.shell:
-    cmd: "getent group theia >/dev/null && chgrp -R theia /etc/theia/pki && chmod 0640 /etc/theia/pki/device.key || true"
-  changed_when: false
+- name: "PKI: the runtime's group may read the key, and nobody else"
+  ansible.builtin.file:
+    path: /etc/theia/pki/device.key
+    owner: root
+    group: theia
+    mode: "0640"
 
 - name: "PKI: report"
   ansible.builtin.debug:

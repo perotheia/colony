@@ -29,6 +29,17 @@ def test_the_enrolment_carries_the_stations_run_and_no_key():
     assert first_check < next(i for i, n in enumerate(names) if "generate the device key" in n)
 
 
+def test_the_runtimes_group_is_there_before_the_folder_that_it_reads():
+    """A fresh board has no theia group at its provision: the folder stayed root's alone, com refused to serve, and the tree went down."""
+    tasks = _tasks("pki-enroll.yml")
+    group = next(i for i, t in enumerate(tasks) if t.get("ansible.builtin.group", {}).get("name") == "theia")
+    folder = next(i for i, t in enumerate(tasks) if "/etc/theia/pki" in str(t.get("loop")))
+    assert group < folder and {"path": "/etc/theia/pki", "mode": "0750", "group": "theia"} in tasks[folder]["loop"]
+    key = [t["ansible.builtin.file"] for t in tasks if t.get("ansible.builtin.file", {}).get("path") == "/etc/theia/pki/device.key"]
+    assert key == [{"path": "/etc/theia/pki/device.key", "owner": "root", "group": "theia", "mode": "0640"}]
+    assert "|| true" not in (ANSIBLE / "tasks" / "pki-enroll.yml").read_text()
+
+
 def test_only_a_provision_asks_and_no_orchestrate_renews():
     orch = (ANSIBLE / "orchestrate.yml").read_text()
     prov = (ANSIBLE / "provision.yml").read_text()

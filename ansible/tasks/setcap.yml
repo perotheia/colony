@@ -6,6 +6,8 @@
 #   supervisor : cap_sys_nice,cap_net_admin  (realtime sched + affinity on FC
 #                                             threads; TIPC `node set clusterid`
 #                                             rig isolation + topology presence)
+#                cap_setuid,cap_setgid,cap_kill  (a child as a user of its own, and to stop it;
+#                                             the same five as the package's postinst, theia packaging/theia)
 #   gateway    : cap_net_raw,cap_net_admin   (AF_PACKET / raw CAN+UDP for ASAM-CMP)
 #   bin/fw     : cap_net_admin               (nft -f the IP-DMZ ruleset → FW_APPLIED)
 #
@@ -19,7 +21,7 @@
   register: _capstat
   vars:
     _theia_caps:
-      - { bin: "bin/supervisor", cap: "cap_sys_nice,cap_net_admin" }
+      - { bin: "bin/supervisor", cap: "cap_sys_nice,cap_net_admin,cap_setuid,cap_setgid,cap_kill" }
       - { bin: "bin/gateway", cap: "cap_net_raw,cap_net_admin" }
       - { bin: "bin/fw", cap: "cap_net_admin" }
 
