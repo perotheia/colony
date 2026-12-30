@@ -44,9 +44,13 @@ RUN install -m0755 -d /etc/apt/keyrings \
     && apt-get update && apt-get install -y --no-install-recommends docker-ce-cli \
     && rm -rf /var/lib/apt/lists/*
 
-# Collections colony's playbooks use: community.docker (the connection plugin) +
-# community.general (modprobe, etc).
-RUN ansible-galaxy collection install community.docker community.general
+# The one collection the plays use: community.docker, for its connection plugin. From its own repository, by commit (5.4.2):
+# what is tested is the same every night, and Ansible Galaxy, which answered 503 for days, is not asked.
+ARG COMMUNITY_DOCKER=ade613b433b4511d918141ad926b88b5c623a207
+RUN to=/usr/share/ansible/collections/ansible_collections/community/docker && mkdir -p "$to" \
+    && curl -fsSL "https://github.com/ansible-collections/community.docker/archive/${COMMUNITY_DOCKER}.tar.gz" -o /tmp/c.tar.gz \
+    && tar -xzf /tmp/c.tar.gz --strip-components=1 -C "$to" && rm /tmp/c.tar.gz \
+    && ansible-doc -t connection community.docker.docker > /dev/null
 RUN pip3 install --break-system-packages docker || pip3 install docker
 
 # mender-artifact (the .mender packer build-artifact.sh shells out to), pinned.

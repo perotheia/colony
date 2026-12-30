@@ -1,0 +1,5 @@
+# What may go into the image, and nothing else.
+*
+!pyproject.toml
+!colony_api/
+**/__pycache__

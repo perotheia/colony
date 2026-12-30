@@ -1,0 +1,104 @@
+# A tag vX.Y.Z on main: the tests, then the image, to ghcr.io/perotheia/colony-api:X.Y.Z, with GitHub's own attestation of
+# what it was built from; then a GitHub Release with `image.txt`, which names it by its digest. The ground station's
+# docker-compose.images.yml takes that line (its tools/images.py). There is no `latest`. The plays are not in the image: a station
+# mounts them from its checkout of this repository, at the same tag.
+# Each job has the rights it needs and no others; the only secret is the job's own GITHUB_TOKEN.
+name: release
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  may-it:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: tag
+        name: a version, on main, of a public repository
+        env:
+          TAG: ${{ github.ref_name }}
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$TAG is not vX.Y.Z"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$TAG is not on main"; exit 1; }
+          [ "$PRIVATE" = false ] || { echo "::error::GitHub attests nothing for a private repository of this plan: a station could not check the images"; exit 1; }
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  tests:
+    needs: may-it
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  image:
+    needs: [may-it, tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # the two for the attestation: who builds, and where it is kept
+      attestations: write
+    outputs:
+      image: ${{ steps.push.outputs.image }}
+    env:
+      IMAGE: ghcr.io/perotheia/colony-api
+      VERSION: ${{ needs.may-it.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: build, and look into what will be published
+        run: |
+          docker build --pull --platform linux/amd64 -t "$IMAGE:$VERSION" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" --label "org.opencontainers.image.version=$VERSION" api
+          python3 tools/image-contents.py "$IMAGE:$VERSION" api/image-contents.txt
+      - id: push
+        name: publish it, once
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if docker manifest inspect "$IMAGE:$VERSION" > /dev/null 2>&1; then
+            echo "::error::$IMAGE:$VERSION is there already, and a version does not change: make a new one"; exit 1
+          fi
+          docker push "$IMAGE:$VERSION"
+          digest=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE:$VERSION" | grep -m1 "^$IMAGE@" | cut -d@ -f2)
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "image=$IMAGE:$VERSION@$digest" >> "$GITHUB_OUTPUT"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+  release:
+    needs: image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: the digest, in a GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          IMAGE: ${{ needs.image.outputs.image }}
+        run: |
+          echo "colony-api=$IMAGE" > image.txt
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes "The image, for a ground station's docker-compose.images.yml: \`$IMAGE\`" image.txt

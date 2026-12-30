@@ -1,0 +1,10 @@
+# what tools/image-contents.py finds in this image that is no package's
+colony/api/pyproject.toml
+colony/api/colony_api/
+colony/api/build/
+colony/api/colony_api.egg-info/
+# the user's home, as useradd makes it, and the system's own start of an ssh agent, which nobody here runs
+home/colony/.bash_logout
+home/colony/.bashrc
+home/colony/.profile
+etc/systemd/user/sockets.target.wants/ssh-agent.socket

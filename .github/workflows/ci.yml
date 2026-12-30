@@ -1,0 +1,36 @@
+# Every push to main and every pull request: all tests, and the image built and looked into. Nothing is published here, and
+# nothing here may write anything. release.yml runs the same before it publishes. The whole story with boards is ota-e2e.yml, nightly.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12" # as in the images
+      - run: pip install ./api "ansible-core>=2.16,<2.18" pytest pytest-xdist httpx pyyaml jinja2
+      - run: python -m pytest -q -n auto -rs tests
+
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --pull -t colony-api:ci api
+      - name: what is in it beyond its base
+        run: python3 tools/image-contents.py colony-api:ci api/image-contents.txt

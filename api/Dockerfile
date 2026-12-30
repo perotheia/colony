@@ -5,7 +5,7 @@
 # deployments. Needs ansible-core + an ssh client (agentless push to the rigs)
 # + the colony repo (playbooks + bin/colony) + the workspace bundle, both mounted
 # by compose. See ground-station/docs/design/gs-ux-design.md §6.
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
 
 # ssh client (Ansible transport) + sshpass is NOT needed (we use a key).
 RUN apt-get update \
